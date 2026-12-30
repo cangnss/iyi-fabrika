@@ -1,0 +1,107 @@
+import db/db/value::{DBValue}
+import std/int
+import std/time::{Span, Time}
+
+# The times the machines stood still, and why.
+class StopsController < ApplicationController
+  before_action :operators_only!, only: [:update]
+
+  def section : String
+    "duruslar"
+  end
+
+  # GET /duruslar
+  def index
+    render "stops/index"
+  end
+
+  # GET /duruslar/liste?gun=7&makine=ID&neden=fault&sirala=sure&yon=azalan&sayfa=2&adet=25:
+  # a page of the table, asked for every few seconds. `neden=yok` is for those
+  # nobody has given a reason. The sums are those of every reason, whichever is
+  # chosen.
+  def list
+    now = Time.utc
+    days = params[:gun] == "7" ? 7 : 1
+    from = midnight(now) - Span.days((days - 1).to_i64)
+    machines = Machine.includes(:condition).order(:id).all!
+    query = Period.includes(:reason).where(state: "stopped").where_sql("periods.ended_at >= ?", [from] of DBValue)
+    if (chosen = params[:makine]?) && chosen != ""
+      query = query.where(machine_id: Machine.find(chosen)!.id)
+    end
+    present = present_stops(machines, now)!
+
+    names = {} of Int64 => String
+    User.all!.each { |user| names[user.id] = user.name }
+    totals = {} of String => Tuple(Int64, Int64)
+    wanted = params[:neden]? || ""
+    rows = [] of NamedTuple(id: Int64, machine: Int64, from: Int64, to: Int64, present: Bool, reason: String?, by: String?)
+    query.order_desc(:started_at).all!.each do |period|
+      given = period.reason?!
+      reason = given.nil? ? nil : given.kind
+      giver = given.nil? ? nil : given.user_id
+      goes_on = present.includes?(period.id)
+      seconds = goes_on ? (now - (period.started_at < from ? from : period.started_at)).total_seconds.to_i64 : period.seconds_after(from)
+      before = totals[reason || "yok"]? || {0_i64, 0_i64}
+      totals[reason || "yok"] = {before[0] + 1_i64, before[1] + seconds}
+      next if wanted != "" && wanted != (reason || "yok")
+      rows << {id: period.id, machine: period.machine_id, from: period.started_at.to_unix_ms, to: (goes_on ? now : period.ended_at).to_unix_ms, present: goes_on, reason: reason, by: giver.nil? ? nil : names[giver]?}
+    end
+    titles = {} of Int64 => String
+    machines.each { |machine| titles[machine.id] = plain(machine.title) }
+    case params[:sirala]?
+    when "makine" then rows = rows.sorted_by { |row| titles[row[:machine]]? || "" }
+    when "sure"   then rows = rows.sorted_by { |row| row[:to] - row[:from] }
+    else               rows = rows.reversed
+    end
+    # The newest first, and the longest: as a rule those are looked for.
+    rows = rows.reversed unless params[:yon]? == "artan"
+    page, size, pages = table_page(rows.size)
+    json({
+      now:      now.to_unix_ms,
+      from:     from.to_unix_ms,
+      machines: machines.map { |machine| {id: machine.id, title: machine.title, kind: machine.kind} },
+      totals:   totals.map { |key, sum| {reason: key == "yok" ? nil : key, count: sum[0], seconds: sum[1]} },
+      items:    rows.skip((page - 1) * size).first(size),
+      total:    rows.size,
+      page:     page,
+      size:     size,
+      pages:    pages,
+    })
+  end
+
+  # PATCH /duruslar/:id with `neden`: one of the reasons, or nothing to take it
+  # back.
+  def update
+    period = Period.find(params[:id])!
+    return refuse("Bu bir duruş değil.") if period.state != "stopped"
+    kind = params[:neden]
+    given = period.reason?!
+    if kind == ""
+      given.destroy! unless given.nil?
+      return json({id: period.id, reason: nil})
+    end
+    reason = given || Reason.new(period_id: period.id)
+    reason.kind = kind
+    user = current_user
+    reason.user_id = user.id if user
+    return refuse("Böyle bir neden yok.") unless reason.save!
+    json({id: period.id, reason: reason.kind, by: user.nil? ? nil : user.name})
+  end
+
+  private def refuse(why : String) : Nil
+    status 422
+    json({error: why})
+  end
+
+  # The stops that go on: the last period of each machine that stands still.
+  private def present_stops(machines : Array(Machine), now : Time) : Array(Int64) | DBError
+    found = [] of Int64
+    machines.each do |machine|
+      said = machine.condition?!
+      next if said.nil? || said.state_at(now) != "stopped"
+      last = machine.periods.order_desc(:id).first?!
+      found << last.id if last
+    end
+    found
+  end
+end

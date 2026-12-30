@@ -1,0 +1,10 @@
+long_ago:
+  machine: cnc
+  state: stopped
+  started_at: 2020-01-01 08:00:00
+  ended_at: 2020-01-01 08:10:00
+ran:
+  machine: cnc
+  state: running
+  started_at: 2020-01-01 08:10:00
+  ended_at: 2020-01-01 08:20:00

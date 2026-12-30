@@ -1,0 +1,12 @@
+<fieldset class="fieldset">
+  <legend class="fieldset-legend text-base"><%= f.label :name, "Ad soyad" %></legend>
+  <% wrong = @user.errors.on("name") %>
+  <%= f.text_field :name, required: true, maxlength: 60, autocomplete: "off", class: wrong.empty? ? "input input-lg w-full" : "input input-lg input-error w-full" %>
+  <% wrong.each do |reason| %><p class="text-base text-error">Ad <%= reason %></p><% end %>
+</fieldset>
+<fieldset class="fieldset">
+  <legend class="fieldset-legend text-base"><%= f.label :email, "E-posta" %></legend>
+  <% wrong = @user.errors.on("email") %>
+  <%= f.email_field :email, required: true, autocomplete: "off", class: wrong.empty? ? "input input-lg w-full" : "input input-lg input-error w-full" %>
+  <% wrong.each do |reason| %><p class="text-base text-error">E-posta <%= reason %></p><% end %>
+</fieldset>

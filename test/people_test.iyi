@@ -1,0 +1,186 @@
+import std/json::{Any, JSON}
+import std/time::{Span, Time}
+
+app = chain([SessionHandler.new("fabrika test session secret, at least 32 bytes"), RouteHandler.new(routes)])
+
+def code(app, method : String, path : String, form : String = "") : Int32
+  dispatch(app, method == "GET" ? http_request("GET", path) : form_request(method, path, form)).response.status_code
+end
+
+def kept(answer) : String
+  found = ""
+  answer.headers.each do |name, value|
+    found = value.split(";")[0] if name.downcase == "set-cookie" && value.starts_with?("iyi_web.session=")
+  end
+  found
+end
+
+def enter(app, email : String, password : String = "password123")
+  dispatch(app, form_request("POST", "/giris", "user%5Bemail%5D=#{email}&user%5Bpassword%5D=#{password}")).response
+end
+
+def seen_with(app, cookie : String, path : String) : Int32
+  asked = http_request("GET", path)
+  asked.headers["Cookie"] = cookie
+  dispatch(app, asked).response.status_code
+end
+
+# Every route but the doors, with who may use it: 0 everybody, 1 operators, 2
+# managers. Forms are sent empty: 422 is past the guard.
+def guarded : Array(Tuple(String, String, Int32))
+  cnc = machines(:cnc).id
+  stop = periods(:long_ago).id
+  user = users(:viewer).id
+  [
+    {"GET", "/", 0}, {"GET", "/durum", 0}, {"GET", "/makineler", 0}, {"GET", "/makineler/liste", 0},
+    {"GET", "/makineler/#{cnc}/canli", 0}, {"GET", "/makineler/#{cnc}/akis", 0},
+    {"GET", "/duruslar", 0}, {"GET", "/duruslar/liste", 0}, {"GET", "/hesabim", 0}, {"PATCH", "/hesabim", 0},
+    {"PATCH", "/duruslar/#{stop}", 1},
+    {"GET", "/makineler/yeni", 2}, {"POST", "/makineler", 2}, {"GET", "/makineler/#{cnc}", 2}, {"PATCH", "/makineler/#{cnc}", 2},
+    {"GET", "/kullanicilar", 2}, {"GET", "/kullanicilar/liste", 2}, {"GET", "/kullanicilar/yeni", 2}, {"POST", "/kullanicilar", 2},
+    {"GET", "/kullanicilar/#{user}", 2}, {"PATCH", "/kullanicilar/#{user}", 2},
+  ]
+end
+
+test "nobody sees anything without signing in" do
+  sign_out
+  guarded.each do |method, path, _|
+    assert code(app, method, path) == 302
+  end
+  asked = http_request("GET", "/durum")
+  asked.headers["Accept"] = "application/json"
+  assert dispatch(app, asked).response.status_code == 401
+end
+
+test "each role may do its own, and no more" do
+  [users(:viewer), users(:operator), users(:manager)].each_with_index do |user, rank|
+    sign_in(user)
+    guarded.each do |method, path, least|
+      answer = dispatch(app, method == "GET" ? http_request("GET", path) : form_request(method, path, "")).response
+      # A page sends who may not see it to the board.
+      refused = method == "GET" ? answer.status_code == 302 && answer.headers["Location"] == "/" : answer.status_code == 403
+      assert refused == (rank < least)
+      assert refused || [200, 303, 422].includes?(answer.status_code)
+    end
+  end
+  sign_out
+end
+
+test "a closed account is out, also when it was signed in" do
+  sign_in(users(:closed))
+  assert code(app, "GET", "/") == 302
+  assert code(app, "POST", "/makineler") == 302
+  sign_out
+  answer = enter(app, "kadir@example.com")
+  assert answer.status_code == 422
+  assert answer.body.includes?("Hesabın kapatılmış")
+end
+
+test "signing in with the right password only, and out again" do
+  wrong = enter(app, "omer@example.com", "wrong-password")
+  assert wrong.status_code == 422
+  assert wrong.body.includes?("E-posta ya da parola yanlış.")
+  assert enter(app, "nobody@example.com").status_code == 422
+  answer = enter(app, "Omer@Example.com")
+  assert answer.status_code == 303
+  cookie = kept(answer)
+  assert seen_with(app, cookie, "/duruslar") == 200
+  assert seen_with(app, cookie, "/kullanicilar") == 302
+  asked = http_request("DELETE", "/cikis")
+  asked.headers["Cookie"] = cookie
+  left = dispatch(app, asked).response
+  assert left.status_code == 303
+  assert seen_with(app, kept(left), "/duruslar") == 302
+end
+
+test "the page asked for comes after signing in" do
+  sent = dispatch(app, http_request("GET", "/duruslar")).response
+  asked = form_request("POST", "/giris", "user%5Bemail%5D=omer%40example.com&user%5Bpassword%5D=password123")
+  asked.headers["Cookie"] = kept(sent)
+  assert dispatch(app, asked).response.headers["Location"] == "/duruslar"
+end
+
+test "five wrong passwords lock the account, and a new one from a manager opens it" do
+  5.times { enter(app, "omer@example.com", "wrong-password") }
+  assert enter(app, "omer@example.com").status_code == 422
+  sign_in(users(:manager))
+  omer = users(:operator).id
+  assert code(app, "PATCH", "/kullanicilar/#{omer}", "user%5Bname%5D=%C3%96mer&user%5Bemail%5D=omer%40example.com&user%5Brole%5D=operator&user%5Bactive%5D=1&user%5Bpassword%5D=another-one") == 303
+  sign_out
+  assert enter(app, "omer@example.com").status_code == 422
+  assert enter(app, "omer@example.com", "another-one").status_code == 303
+end
+
+test "a manager adds a user, whose role is one of the three" do
+  sign_in(users(:manager))
+  assert code(app, "POST", "/kullanicilar", "user%5Bname%5D=Ali&user%5Bemail%5D=ali%40example.com&user%5Brole%5D=operator&user%5Bpassword%5D=password123") == 303
+  assert User.email("ali@example.com").first.as(User).role == "operator"
+  ["user%5Bname%5D=B&user%5Bemail%5D=b%40example.com&user%5Brole%5D=king&user%5Bpassword%5D=password123",
+   "user%5Bname%5D=B&user%5Bemail%5D=b%40example.com&user%5Brole%5D=viewer&user%5Bpassword%5D=short",
+   "user%5Bname%5D=B&user%5Bemail%5D=b%40example.com&user%5Brole%5D=viewer",
+   "user%5Bname%5D=B&user%5Bemail%5D=ALI%40example.com&user%5Brole%5D=viewer&user%5Bpassword%5D=password123"].each do |form|
+    assert code(app, "POST", "/kullanicilar", form) == 422
+  end
+  sign_out
+end
+
+test "an empty password on the form leaves the old one, and a manager stays one" do
+  sign_in(users(:manager))
+  viewer = users(:viewer).id
+  assert code(app, "PATCH", "/kullanicilar/#{viewer}", "user%5Bname%5D=Vedat+K&user%5Bemail%5D=vedat%40example.com&user%5Brole%5D=operator&user%5Bactive%5D=1&user%5Bpassword%5D=") == 303
+  me = users(:manager).id
+  assert code(app, "PATCH", "/kullanicilar/#{me}", "user%5Bname%5D=Meral&user%5Bemail%5D=meral%40example.com&user%5Brole%5D=viewer&user%5Bactive%5D=0") == 303
+  after = User.find(me).as(User)
+  assert after.role == "manager"
+  assert after.active
+  sign_out
+  assert User.find(viewer).as(User).role == "operator"
+  assert enter(app, "vedat@example.com").status_code == 303
+end
+
+test "one's own password is changed by who knows the old one, and nothing else is" do
+  sign_in(users(:viewer))
+  change = "&user%5Bpassword%5D=another-one&user%5Bpassword_confirmation%5D=another-one&user%5Brole%5D=manager"
+  assert code(app, "PATCH", "/hesabim", "user%5Bcurrent_password%5D=wrong" + change) == 422
+  assert code(app, "PATCH", "/hesabim", "user%5Bcurrent_password%5D=password123" + change) == 303
+  sign_out
+  assert enter(app, "vedat@example.com", "another-one").status_code == 303
+  assert User.find(users(:viewer).id).as(User).role != "manager"
+end
+
+test "a reason keeps the name of who gave it" do
+  machine = machines(:cnc)
+  now = Time.utc
+  stop = Period.create(machine_id: machine.id, state: "stopped", started_at: now - Span.seconds(600_i64), ended_at: now - Span.seconds(300_i64)).as(Period)
+  sign_in(users(:operator))
+  assert code(app, "PATCH", "/duruslar/#{stop.id}", "neden=fault") == 200
+  said = JSON.parse?(dispatch(app, "GET", "/duruslar/liste?gun=7").response.body).as(Any)
+  assert said["items"][0]["by"].as_s == "Ömer"
+  assert code(app, "PATCH", "/duruslar/#{stop.id}", "neden=") == 200
+  stop.destroy.as(Period)
+  sign_out
+end
+
+test "the list of users tells no password" do
+  sign_in(users(:manager))
+  body = dispatch(app, "GET", "/kullanicilar/liste?ara=omer").response.body
+  said = JSON.parse?(body).as(Any)
+  assert said["total"].as_i64? == 1
+  assert !body.includes?("$2")
+  sign_out
+end
+
+# The last one: it takes everybody away.
+test "the first account is a manager, and there is no second first one" do
+  assert code(app, "GET", "/kurulum") == 302
+  form = "user%5Bname%5D=Ada&user%5Bemail%5D=ada%40example.com&user%5Bpassword%5D=password123&user%5Bpassword_confirmation%5D=password123"
+  assert code(app, "POST", "/kurulum", form) == 302
+  assert User.email("ada@example.com").count.as(Int64) == 0
+  User.where_sql("id > 0").delete_all.as(Int64)
+  assert code(app, "GET", "/giris") == 303
+  assert code(app, "GET", "/kurulum") == 200
+  assert code(app, "POST", "/kurulum", form.gsub("confirmation%5D=password123", "confirmation%5D=password124")) == 422
+  assert code(app, "POST", "/kurulum", form) == 303
+  assert User.email("ada@example.com").first.as(User).role == "manager"
+  assert code(app, "GET", "/kurulum") == 302
+end

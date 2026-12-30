@@ -3,12 +3,41 @@ import std/int
 import std/time::{Span, Time}
 
 class MachinesController < ApplicationController
+  before_action :managers_only!, only: [:new, :create, :edit, :update]
   before_action :set_machine, only: [:edit, :update, :live, :flow]
 
   # GET /makineler
   def index
-    @machines = Machine.includes(:condition).order(:id).all!
     render "machines/index"
+  end
+
+  # GET /makineler/liste?ara=cnc&tur=oven&durum=stopped&sirala=ad&yon=azalan&sayfa=2&adet=25:
+  # a page of the table. A factory has some hundred machines at most, so they
+  # are chosen and sorted here, by letters SQLite does not know.
+  def list
+    now = Time.utc
+    words = plain(params[:ara]? || "").strip
+    kind = params[:tur]? || ""
+    state = params[:durum]? || ""
+    rows = Machine.includes(:condition).order(:id).all!.map do |machine|
+      said = machine.condition?!
+      {
+        id: machine.id, title: machine.title, kind: machine.kind, kind_title: machine.kind_title, simulated: machine.simulated, active: machine.active,
+        state: !machine.active ? "off" : said.nil? ? "unknown" : said.state_at(now),
+        read_at: said.nil? ? nil : said.read_at.to_unix_ms,
+      }
+    end
+    rows = rows.select do |row|
+      (words == "" || plain(row[:title]).includes?(words)) && (kind == "" || kind == (row[:simulated] ? row[:kind] : "real")) && (state == "" || row[:state] == state)
+    end
+    case params[:sirala]?
+    when "ad"    then rows = rows.sorted_by { |row| plain(row[:title]) }
+    when "tur"   then rows = rows.sorted_by { |row| plain(row[:kind_title]) + " " + plain(row[:title]) }
+    when "durum" then rows = rows.sorted_by { |row| "#{["stopped", "silent", "unknown", "running", "off"].index(row[:state]) || 9} #{plain(row[:title])}" }
+    end
+    rows = rows.reversed if params[:yon]? == "azalan"
+    page, size, pages = table_page(rows.size)
+    json({now: now.to_unix_ms, items: rows.skip((page - 1) * size).first(size), total: rows.size, page: page, size: size, pages: pages})
   end
 
   # GET /makineler/yeni

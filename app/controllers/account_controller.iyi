@@ -1,0 +1,33 @@
+# One's own password.
+class AccountController < ApplicationController
+  before_action :set_user
+
+  def section : String
+    "hesabim"
+  end
+
+  # GET /hesabim
+  def edit
+    render "account/edit"
+  end
+
+  # PATCH /hesabim: a new password, for who knows the present one.
+  def update
+    form = params.require(:user)
+    if !@user.valid_password?(form[:current_password])
+      @user.errors.add("current_password", "yanlış")
+    elsif form[:password] == ""
+      @user.errors.add("password", t("errors.blank"))
+    elsif @user.update(form.permit(:password, :password_confirmation))!
+      sign_in(@user)!
+      return redirect_to "/hesabim", notice: "Parolan değişti."
+    end
+    render "account/edit", status: 422
+  end
+
+  private def set_user
+    if user = current_user
+      @user = user
+    end
+  end
+end

@@ -1,0 +1,11 @@
+<% content_for "title" do %>Kurulum<% end %>
+<% form_with model: @user, url: "/kurulum", method: :post, class: "card bg-base-100 shadow-sm" do |f| %>
+  <div class="card-body gap-5">
+    <h1 class="card-title text-xl">İlk hesabı aç</h1>
+    <p>Bu hesap yönetici olur. Operatörleri ve izleyicileri sonra sen eklersin.</p>
+    <%= render "../users/_who.eiy", f: f %>
+    <%= render "../users/_password.eiy", f: f, field: "password", title: "Parola", hint: "En az 8 karakter", needed: true %>
+    <%= render "../users/_password.eiy", f: f, field: "password_confirmation", title: "Parola, yeniden", hint: "", needed: true %>
+    <%= f.submit "Hesabı aç", class: "btn btn-primary btn-lg" %>
+  </div>
+<% end %>

@@ -1,0 +1,3 @@
+<% content_for "title" do %><%= @user.name %><% end %>
+<% content_for "path" do %><li><a href="/kullanicilar">Kullanıcılar</a></li><li><%= @user.name %></li><% end %>
+<%= render "_form.eiy", heading: "Kullanıcıyı düzenle", button: "Kaydet", url: "/kullanicilar/#{@user.id}", fresh: false, mine: myself?(@user) %>

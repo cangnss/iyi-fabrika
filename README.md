@@ -10,6 +10,8 @@ Fabrikadaki makineleri canlı gösteren bir web uygulaması. Tamamı [iyi](https
 
 ![Canlı veri](docs/canli.png)
 
+![Duruşlar](docs/duruslar.png)
+
 *Görüntülerdeki geçmiş, örnek veridir.*
 
 ## Çalıştırmak
@@ -20,6 +22,8 @@ Gerekenler: [iyi](https://iyi.dev) 0.22, [Kurt](https://github.com/iyikurt/kurt)
 ./start.sh      # derler, arka planda başlatır: http://127.0.0.1:3000
 ./stop.sh       # hepsini durdurur
 ```
+
+İlk açılışta site senden bir yönetici hesabı açmanı ister. Diğer kullanıcıları sonra oradan eklersin.
 
 Terminali kapatınca durmaz. Kayıtlar `data/` klasöründedir. 3000 doluysa: `PORT=3001 ./start.sh`
 
@@ -42,9 +46,28 @@ Site kapalıyken makineler okunmaya devam eder. Broker kapalıyken mesajlar topl
 
 - **Canlı pano:** her makine bir satır, hepsi aynı saat ekseninde; son 1 saat ya da 8 saat.
 - **Canlı veri:** satırın sağındaki düğme açar. Bir makinenin mesajları saniye saniye akar; başlık, makinenin durumunun rengindedir. Son 5 dakikanın grafiği, bugünün özeti ve duruşlar aynı ekrandadır.
+- **Duruşlar:** bütün makinelerin duruşları. Operatör her birinin nedenini seçer, hangi nedenin ne kadar sürdürdüğü yanında görünür. Bugün ya da son 7 gün.
 - **Makineler:** listeleme, ekleme, düzenleme.
+- **Kullanıcılar:** ekleme, rol verme, parola yenileme, hesap kapatma. Yalnızca yönetici görür.
 
-Soldaki menü daraltılabilir, telefonda düğmeyle açılır.
+## Kullanıcılar ve roller
+
+Giriş yapmadan hiçbir sayfa açılmaz.
+
+| | İzleyici | Operatör | Yönetici |
+|---|---|---|---|
+| Pano, canlı veri, duruşlar | ✓ | ✓ | ✓ |
+| Duruş nedeni girmek | – | ✓ | ✓ |
+| Makine eklemek, düzenlemek | – | – | ✓ |
+| Kullanıcıları yönetmek | – | – | ✓ |
+
+- Girilen her nedenin altında onu girenin adı yazar.
+- Kendi kendine kayıt yoktur, kullanıcıyı yönetici ekler. Parolasını unutana yeni parolayı da o verir; site e-posta göndermez.
+- Beş yanlış paroladan sonra hesap bir saat kilitlenir. Yöneticinin verdiği yeni parola kilidi de açar.
+- Kullanıcı silinmez, hesabı kapatılır. Kapatılan hesap açık olduğu yerlerden de hemen çıkar. Parola değişince açık oturumlar kapanmaz: birini hemen çıkarmak için hesabını kapat.
+- Parolalar bcrypt özetiyle saklanır.
+
+Listeler sayfa sayfa gelir; başlığa tıklayınca sıralanır, satır sayısı seçilebilir. Süzgeçler ve sayfa adreste kalır, bağlantı olarak paylaşılabilir. Soldaki menü daraltılabilir, koyu ve açık tema sağ üstten değişir. Arayüz [daisyUI](https://daisyui.com) ile yapıldı; Tailwind'i Kurt indirir, Node gerekmez.
 
 ## Durumlar
 
@@ -82,13 +105,13 @@ Soldaki menü daraltılabilir, telefonda düğmeyle açılır.
 
 Uygulama makinelere hiçbir şey yazmaz, yalnızca okur.
 
-Site yalnızca bu bilgisayardan açılır. Giriş sayfası henüz yok: dışarıya açarsan herkes makine ekleyebilir.
+Site yalnızca bu bilgisayardan açılır. Dışarıya açmadan önce ilk yönetici hesabını aç ve önüne HTTPS koy; yoksa parolalar ağda açık gider.
 
 ## Demo sayfası
 
 GitHub Pages program çalıştırmaz, yalnızca hazır dosyaları yayınlar. Bu yüzden `docs/` içindeki demo aynı ekranları kullanır, ama veriyi ziyaretçinin tarayıcısında üretir (`demo/demo.js`). Modbus, MQTT ve veritabanı orada yoktur.
 
-Sitenin görünüşü değişince demoyu yenilemek için, site çalışırken:
+Demoda giriş ve kullanıcılar yoktur. Sitenin görünüşü değişince demoyu yenilemek için, site çalışırken (yönetici hesabını sorar):
 
 ```sh
 demo/build.sh

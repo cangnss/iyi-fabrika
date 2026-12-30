@@ -2,12 +2,34 @@ import std/json::{Any, JSON}
 import std/time::{Span, Time}
 
 app = RouteHandler.new(routes)
+sign_in(users(:manager))
+
+def listed(app : RouteHandler, query : String = "") : Any
+  JSON.parse?(dispatch(app, "GET", "/makineler/liste#{query}").response.body).as(Any)
+end
+
+def titles(said : Any) : Array(String)
+  said["items"].as_a?.as(Array(Any)).map { |one| one["title"].as_s }
+end
 
 test "the list names every machine, also one switched off" do
-  body = dispatch(app, "GET", "/makineler").response.body
-  assert body.includes?("CNC 1")
-  assert body.includes?("Eski")
-  assert body.includes?("İzlenmiyor")
+  assert dispatch(app, "GET", "/makineler").response.status_code == 200
+  said = listed(app)
+  assert titles(said) == ["CNC 1", "Eski"]
+  assert said["items"][1]["state"].as_s == "off"
+  assert said["total"].as_i64? == 2
+end
+
+test "machines are searched for, chosen and sorted" do
+  Machine.create(title: "Fırın 12", kind: "oven").as(Machine)
+  Machine.create(title: "Çelik İşleme", kind: "press").as(Machine)
+  assert titles(listed(app, "?ara=firin")) == ["Fırın 12"]
+  assert titles(listed(app, "?ara=ISLEME")) == ["Çelik İşleme"]
+  assert titles(listed(app, "?tur=oven")).sorted == ["Eski", "Fırın 12"]
+  assert titles(listed(app, "?durum=off")) == ["Eski"]
+  assert titles(listed(app, "?sirala=ad")) == ["Çelik İşleme", "CNC 1", "Eski", "Fırın 12"]
+  assert titles(listed(app, "?sirala=ad&yon=azalan")).first == "Fırın 12"
+  assert titles(listed(app, "?ara=yok")).empty?
 end
 
 test "a machine is added, with a name of its own for the messages" do

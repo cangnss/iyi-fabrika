@@ -1,24 +1,25 @@
 <% content_for "title" do %>Canlı pano<% end %>
-<p class="notice" id="notice" role="status" hidden></p>
-<div class="now">
-  <h1 id="headline">Makineler soruluyor…</h1>
-  <p id="today"></p>
-  <div class="span" role="group" aria-label="Gösterilen süre">
-    <button type="button" data-minutes="60" aria-pressed="true">Son 1 saat</button>
-    <button type="button" data-minutes="480" aria-pressed="false">Son 8 saat</button>
+<% content_for "path" do %><li>Canlı pano</li><% end %>
+<h1 class="sr-only">Canlı pano</h1>
+<section class="figures" id="figures" aria-label="Bugün"></section>
+<section class="card bg-base-100 shadow-sm">
+  <div class="card-body gap-4 p-4 lg:p-6">
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <h2 class="card-title">Makineler</h2>
+      <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Durumlar">
+        <li><span class="status status-success"></span> Çalışıyor</li>
+        <li><span class="status status-warning"></span> Duruyor</li>
+        <li><span class="status status-error"></span> Cevap yok</li>
+        <li><span class="status bg-base-content/40"></span> Veri yok</li>
+      </ul>
+      <div class="join ml-auto" role="group" aria-label="Gösterilen süre">
+        <button type="button" class="btn btn-sm join-item" data-minutes="60">Son 1 saat</button>
+        <button type="button" class="btn btn-sm join-item" data-minutes="480">Son 8 saat</button>
+      </div>
+    </div>
+    <div id="machines"></div>
   </div>
-</div>
-<section class="tape" aria-label="Makineler">
-  <div class="axis" aria-hidden="true">
-    <ul class="legend">
-      <li><i class="key running"></i>Çalışıyor</li>
-      <li><i class="key stopped"></i>Duruyor</li>
-      <li><i class="key silent"></i>Cevap yok</li>
-      <li><i class="key unknown"></i>Veri yok</li>
-    </ul>
-    <div class="hours" id="hours"></div>
-  </div>
-  <div id="machines"></div>
 </section>
 <noscript>Canlı pano için JavaScript gerekir.</noscript>
+<script src="/assets/grid.js" defer></script>
 <script src="/assets/board.js" defer></script>

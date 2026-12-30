@@ -8,8 +8,9 @@
   <link rel="stylesheet" href="assets/app.css">
   <script src="assets/demo.js"></script><script src="assets/fabrika.js"></script>
 </head>
-<body>
-  <svg width="0" height="0" class="unseen" aria-hidden="true">
+
+<body class="bg-base-200" data-role="manager">
+  <svg width="0" height="0" class="absolute" aria-hidden="true">
   <symbol id="kind-cnc" viewBox="0 0 24 24"><path d="M5 3h14v6H5zM10 9h4v3l-2 3-2-3zM3 21v-3h18v3M7 18v-2h10v2"/></symbol>
   <symbol id="kind-press" viewBox="0 0 24 24"><path d="M4 21V3h16v18M4 7h16M12 7v3M8 10h8v3H8zM8 17h8M2 21h20"/></symbol>
   <symbol id="kind-oven" viewBox="0 0 24 24"><path d="M4 3h16v18H4zM4 8h16M7 11h10v7H7zM7 5.5h.01M11 5.5h.01M12 16.5c-1.500 0-2-1-1.500-2l1.500-2 1.500 2c.5 1 0 2-1.500 2z"/></symbol>
@@ -17,82 +18,101 @@
   <symbol id="kind-" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM8 18v3M16 18v3M7 9h6M7 12h6M17 10.500h.01M12 6V3"/></symbol>
   <symbol id="go-board" viewBox="0 0 24 24"><path d="M3 5h11M8 10h13M3 15h8M13 20h8"/></symbol>
   <symbol id="go-machines" viewBox="0 0 24 24"><path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/></symbol>
+  <symbol id="go-stops" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM9.500 9v6M14.500 9v6"/></symbol>
   <symbol id="go-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
   <symbol id="go-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="go-theme" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18" /><path d="M12 5v14M14.500 6.500v11M17 8.500v7"/></symbol>
+  <symbol id="go-search" viewBox="0 0 24 24"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L21 21"/></symbol>
+  <symbol id="go-user" viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.500-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="go-new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 </svg>
 
-  <header class="strip">
-    <button type="button" class="toggle" data-menu-toggle aria-controls="menu" aria-label="Menüyü aç"><svg aria-hidden="true"><use href="#go-menu"/></svg></button>
-    <a class="brand" href="index.html">iyi-fabrika</a>
-  </header>
-  <div class="shade" data-menu-shade></div>
-  <aside class="menu" id="menu">
-    <div class="top">
-      <a class="brand" href="index.html">iyi-fabrika</a>
-      <button type="button" class="toggle" data-menu-toggle aria-controls="menu" aria-label="Menüyü daralt"><svg aria-hidden="true"><use href="#go-menu"/></svg></button>
+  <div class="drawer lg:drawer-open">
+    <input id="menu" type="checkbox" class="drawer-toggle" aria-label="Menü">
+    <script>fabrika.menu()</script>
+    <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+      <header class="navbar sticky top-0 z-20 gap-1 border-b border-base-300 bg-base-100 px-4">
+        <label for="menu" class="btn btn-square btn-ghost" title="Menüyü aç ya da kapat"><svg class="sign size-5" aria-hidden="true"><use href="#go-menu"/></svg></label>
+        <div class="breadcrumbs min-w-0 flex-1 px-2 text-sm"><ul><li><a href="makineler.html">Makineler</a></li><li>Makineyi düzenle</li></ul></div>
+        <button type="button" class="btn btn-square btn-ghost" id="theme" aria-label="Açık ya da koyu tema" title="Açık ya da koyu tema"><svg class="sign size-5" aria-hidden="true"><use href="#go-theme"/></svg></button>
+        
+        
+      </header>
+      <main class="flex w-full flex-1 flex-col gap-6 p-4 lg:p-6"><div class="alert alert-info alert-soft" id="demo"><span>Bu bir demo: sunucu yok, veriyi tarayıcın üretiyor ve eklediğin makineleri yalnızca sen görürsün. Gerçeğinde veri Modbus ve MQTT ile gelir. <a class="link" href="https://github.com/cangnss/iyi-fabrika">Kaynak kodu</a></span></div>
+        
+        
+        <div role="alert" class="alert alert-error alert-soft" id="notice" hidden></div>
+        
+
+<form action="makineler.html" method="post" accept-charset="UTF-8" class="card w-full max-w-2xl bg-base-100 shadow-sm" id="machine-form">
+  <div class="card-body gap-5">
+    <h1 class="card-title text-xl">Makineyi düzenle</h1>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend text-base"><label for="machine_title">Ad</label></legend>
+      
+      <input type="text" name="machine[title]" id="machine_title" value="" class="input input-lg w-full" required maxlength="40" autocomplete="off">
+      
+    </fieldset>
+    
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend text-base">Tür</legend>
+      <div class="grid gap-3 sm:grid-cols-2">
+        
+          <label class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 p-3 has-checked:border-primary has-checked:bg-primary/10">
+            <input type="radio" class="radio radio-primary" name="machine[kind]" value="cnc" checked>
+            <svg class="sign size-8" aria-hidden="true"><use href="#kind-cnc"/></svg>
+            <span><b class="block text-base">CNC</b><span class="text-sm opacity-70">Sıcaklık, güç, parça</span></span>
+          </label>
+        
+          <label class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 p-3 has-checked:border-primary has-checked:bg-primary/10">
+            <input type="radio" class="radio radio-primary" name="machine[kind]" value="press">
+            <svg class="sign size-8" aria-hidden="true"><use href="#kind-press"/></svg>
+            <span><b class="block text-base">Pres</b><span class="text-sm opacity-70">Sıcaklık, basınç, parça</span></span>
+          </label>
+        
+          <label class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 p-3 has-checked:border-primary has-checked:bg-primary/10">
+            <input type="radio" class="radio radio-primary" name="machine[kind]" value="oven">
+            <svg class="sign size-8" aria-hidden="true"><use href="#kind-oven"/></svg>
+            <span><b class="block text-base">Fırın</b><span class="text-sm opacity-70">Sıcaklık, güç</span></span>
+          </label>
+        
+          <label class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 p-3 has-checked:border-primary has-checked:bg-primary/10">
+            <input type="radio" class="radio radio-primary" name="machine[kind]" value="compressor">
+            <svg class="sign size-8" aria-hidden="true"><use href="#kind-compressor"/></svg>
+            <span><b class="block text-base">Kompresör</b><span class="text-sm opacity-70">Sıcaklık, basınç</span></span>
+          </label>
+        
+      </div>
+      
+      <p class="label text-sm">Bu makinenin verisi simülasyondur.</p>
+    </fieldset>
+    
+    <label class="flex w-fit cursor-pointer items-center gap-3"><input type="hidden" name="machine[active]" value="0" autocomplete="off"><input type="checkbox" name="machine[active]" id="machine_active" value="1" checked class="toggle toggle-primary"> Panoda izlensin</label>
+    <div class="card-actions">
+      <button type="submit" name="commit" class="btn btn-primary">Kaydet</button>
+      <a class="btn btn-ghost" href="makineler.html">Vazgeç</a>
     </div>
-    <nav aria-label="Sayfalar">
-      <ul>
-        <li><a href="index.html" title="Canlı pano"><svg aria-hidden="true"><use href="#go-board"/></svg><span>Canlı pano</span></a></li>
-        <li><a href="makineler.html" title="Makineler"><svg aria-hidden="true"><use href="#go-machines"/></svg><span>Makineler</span></a></li>
-      </ul>
-    </nav>
-  </aside>
-  <main><p class="demo">Bu bir demo: sunucu yok, veriyi tarayıcın üretiyor ve eklediğin makineleri yalnızca sen görürsün. Gerçeğinde veri Modbus ve MQTT ile gelir. <a href="https://github.com/cangnss/iyi-fabrika">Kaynak kodu</a></p>
-    
-    
-<a class="back" href="makineler.html"><svg aria-hidden="true"><use href="#go-back"/></svg>Makineler</a>
-<form action="makineler.html" method="post" accept-charset="UTF-8" class="form">
-  <h1>Makineyi düzenle</h1>
-  <div class="field">
-    <label for="machine_title">Ad</label>
-    <input type="text" name="machine[title]" id="machine_title" value="" required maxlength="40" autocomplete="off">
-    
-  </div>
-  
-  <fieldset class="field">
-    <legend>Tür</legend>
-    <div class="kinds">
-      
-        <label>
-          <input type="radio" name="machine[kind]" value="cnc" checked>
-          <svg aria-hidden="true"><use href="#kind-cnc"/></svg>
-          <span><b>CNC</b>Sıcaklık, güç, parça</span>
-        </label>
-      
-        <label>
-          <input type="radio" name="machine[kind]" value="press">
-          <svg aria-hidden="true"><use href="#kind-press"/></svg>
-          <span><b>Pres</b>Sıcaklık, basınç, parça</span>
-        </label>
-      
-        <label>
-          <input type="radio" name="machine[kind]" value="oven">
-          <svg aria-hidden="true"><use href="#kind-oven"/></svg>
-          <span><b>Fırın</b>Sıcaklık, güç</span>
-        </label>
-      
-        <label>
-          <input type="radio" name="machine[kind]" value="compressor">
-          <svg aria-hidden="true"><use href="#kind-compressor"/></svg>
-          <span><b>Kompresör</b>Sıcaklık, basınç</span>
-        </label>
-      
-    </div>
-    
-    <small>Bu makinenin verisi simülasyondur.</small>
-  </fieldset>
-  
-  <div class="field">
-    <label class="tick"><input type="hidden" name="machine[active]" value="0" autocomplete="off"><input type="checkbox" name="machine[active]" id="machine_active" value="1" checked> Panoda izlensin</label>
-  </div>
-  <div class="end">
-    <button type="submit" name="commit" class="button">Kaydet</button>
-    <a href="makineler.html">Vazgeç</a>
   </div>
 </form>
 
 
-  </main>
+      </main>
+    </div>
+    <div class="drawer-side z-30 is-drawer-close:overflow-visible">
+      <label for="menu" class="drawer-overlay" aria-label="Menüyü kapat"></label>
+      <aside class="flex min-h-full flex-col border-r border-base-300 bg-base-100 is-drawer-close:w-16 is-drawer-open:w-60">
+        <a class="flex h-16 items-center gap-3 px-4 text-xl font-semibold" href="index.html"><img src="icon.svg" alt="" class="size-8"><span class="is-drawer-close:hidden">iyi-fabrika</span></a>
+        <nav aria-label="Sayfalar">
+          <ul class="menu w-full gap-1 px-3 text-base [--menu-active-bg:var(--color-primary)] [--menu-active-fg:var(--color-primary-content)]">
+            <li><a href="index.html" class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Canlı pano"><svg class="sign size-5" aria-hidden="true"><use href="#go-board"/></svg><span class="is-drawer-close:hidden">Canlı pano</span></a></li>
+            <li><a href="makineler.html" class="is-drawer-close:tooltip is-drawer-close:tooltip-right menu-active" data-tip="Makineler" aria-current="page"><svg class="sign size-5" aria-hidden="true"><use href="#go-machines"/></svg><span class="is-drawer-close:hidden">Makineler</span></a></li>
+            <li><a href="duruslar.html" class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Duruşlar"><svg class="sign size-5" aria-hidden="true"><use href="#go-stops"/></svg><span class="is-drawer-close:hidden">Duruşlar</span></a></li>
+            
+            
+          </ul>
+        </nav>
+      </aside>
+    </div>
+  </div>
 </body>
 </html>

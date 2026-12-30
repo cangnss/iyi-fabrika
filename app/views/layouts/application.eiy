@@ -8,29 +8,54 @@
   <link rel="stylesheet" href="/assets/app.css">
   <script src="/assets/fabrika.js"></script>
 </head>
-<body>
+<% user = current_user %>
+<body class="bg-base-200" data-role="<%= user.nil? ? "" : user.role %>">
   <%= render "_icons.eiy" %>
-  <header class="strip">
-    <button type="button" class="toggle" data-menu-toggle aria-controls="menu" aria-label="Menüyü aç"><svg aria-hidden="true"><use href="#go-menu"/></svg></button>
-    <a class="brand" href="/">iyi-fabrika</a>
-  </header>
-  <div class="shade" data-menu-shade></div>
-  <aside class="menu" id="menu">
-    <div class="top">
-      <a class="brand" href="/">iyi-fabrika</a>
-      <button type="button" class="toggle" data-menu-toggle aria-controls="menu" aria-label="Menüyü daralt"><svg aria-hidden="true"><use href="#go-menu"/></svg></button>
+  <div class="drawer lg:drawer-open">
+    <input id="menu" type="checkbox" class="drawer-toggle" aria-label="Menü">
+    <script>fabrika.menu()</script>
+    <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+      <header class="navbar sticky top-0 z-20 gap-1 border-b border-base-300 bg-base-100 px-4">
+        <label for="menu" class="btn btn-square btn-ghost" title="Menüyü aç ya da kapat"><svg class="sign size-5" aria-hidden="true"><use href="#go-menu"/></svg></label>
+        <div class="breadcrumbs min-w-0 flex-1 px-2 text-sm"><ul><%= yield_content "path" %></ul></div>
+        <button type="button" class="btn btn-square btn-ghost" id="theme" aria-label="Açık ya da koyu tema" title="Açık ya da koyu tema"><svg class="sign size-5" aria-hidden="true"><use href="#go-theme"/></svg></button>
+        <% if user %>
+        <div class="dropdown dropdown-end" data-site>
+          <button type="button" class="btn btn-ghost" id="me" aria-label="Hesabım"><svg class="sign size-5" aria-hidden="true"><use href="#go-user"/></svg><span class="hidden max-w-40 truncate sm:inline"><%= user.name %></span></button>
+          <div class="dropdown-content z-30 mt-2 w-60 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg" tabindex="-1">
+            <p class="px-3 py-2"><b class="block wrap-anywhere"><%= user.name %></b><span class="text-sm opacity-70"><%= user.role_title %></span></p>
+            <a class="btn btn-ghost w-full justify-start" href="/hesabim">Parola değiştir</a>
+            <form method="post" action="/cikis"><%= raw(csrf_field) %><input type="hidden" name="_method" value="delete"><button class="btn btn-ghost w-full justify-start">Çıkış yap</button></form>
+          </div>
+        </div><!-- /site -->
+        <% end %>
+      </header>
+      <main class="flex w-full flex-1 flex-col gap-6 p-4 lg:p-6">
+        <% if notice = flash?("notice") %><div role="status" class="alert alert-success alert-soft"><span><%= notice %></span></div><% end %>
+        <% if alert = flash?("alert") %><div role="alert" class="alert alert-error alert-soft"><span><%= alert %></span></div><% end %>
+        <div role="alert" class="alert alert-error alert-soft" id="notice" hidden></div>
+        <%= content %>
+      </main>
     </div>
-    <nav aria-label="Sayfalar">
-      <ul>
-        <li><a href="/" title="Canlı pano"<% if section == "pano" %> aria-current="page"<% end %>><svg aria-hidden="true"><use href="#go-board"/></svg><span>Canlı pano</span></a></li>
-        <li><a href="/makineler" title="Makineler"<% if section == "makineler" %> aria-current="page"<% end %>><svg aria-hidden="true"><use href="#go-machines"/></svg><span>Makineler</span></a></li>
-      </ul>
-    </nav>
-  </aside>
-  <main>
-    <% if notice = flash?("notice") %><p class="notice good" role="status"><%= notice %></p><% end %>
-    <%= content %>
-  </main>
+    <div class="drawer-side z-30 is-drawer-close:overflow-visible">
+      <label for="menu" class="drawer-overlay" aria-label="Menüyü kapat"></label>
+      <aside class="flex min-h-full flex-col border-r border-base-300 bg-base-100 is-drawer-close:w-16 is-drawer-open:w-60">
+        <a class="flex h-16 items-center gap-3 px-4 text-xl font-semibold" href="/"><img src="/icon.svg" alt="" class="size-8"><span class="is-drawer-close:hidden">iyi-fabrika</span></a>
+        <nav aria-label="Sayfalar">
+          <ul class="menu w-full gap-1 px-3 text-base [--menu-active-bg:var(--color-primary)] [--menu-active-fg:var(--color-primary-content)]">
+            <li><a href="/" class="is-drawer-close:tooltip is-drawer-close:tooltip-right<% if section == "pano" %> menu-active<% end %>" data-tip="Canlı pano"<% if section == "pano" %> aria-current="page"<% end %>><svg class="sign size-5" aria-hidden="true"><use href="#go-board"/></svg><span class="is-drawer-close:hidden">Canlı pano</span></a></li>
+            <li><a href="/makineler" class="is-drawer-close:tooltip is-drawer-close:tooltip-right<% if section == "makineler" %> menu-active<% end %>" data-tip="Makineler"<% if section == "makineler" %> aria-current="page"<% end %>><svg class="sign size-5" aria-hidden="true"><use href="#go-machines"/></svg><span class="is-drawer-close:hidden">Makineler</span></a></li>
+            <li><a href="/duruslar" class="is-drawer-close:tooltip is-drawer-close:tooltip-right<% if section == "duruslar" %> menu-active<% end %>" data-tip="Duruşlar"<% if section == "duruslar" %> aria-current="page"<% end %>><svg class="sign size-5" aria-hidden="true"><use href="#go-stops"/></svg><span class="is-drawer-close:hidden">Duruşlar</span></a></li>
+            <% if user && user.may_manage? %>
+            <li data-site>
+              <a href="/kullanicilar" class="is-drawer-close:tooltip is-drawer-close:tooltip-right<% if section == "kullanicilar" %> menu-active<% end %>" data-tip="Kullanıcılar"<% if section == "kullanicilar" %> aria-current="page"<% end %>><svg class="sign size-5" aria-hidden="true"><use href="#go-user"/></svg><span class="is-drawer-close:hidden">Kullanıcılar</span></a>
+            </li><!-- /site -->
+            <% end %>
+          </ul>
+        </nav>
+      </aside>
+    </div>
+  </div>
   <%= raw(live_reload_tag) %>
 </body>
 </html>

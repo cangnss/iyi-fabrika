@@ -44,6 +44,14 @@
     {"name": "counter", "sql": "INTEGER", "type": "Int64?"},
     {"name": "said", "sql": "TEXT", "type": "String"}
   ],
+  "reasons": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "period_id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "kind", "sql": "TEXT", "type": "String"},
+    {"name": "created_at", "sql": "DATETIME", "type": "Time?"},
+    {"name": "updated_at", "sql": "DATETIME", "type": "Time?"},
+    {"name": "user_id", "sql": "INTEGER", "type": "Int64?"}
+  ],
   "samples": [
     {"name": "id", "sql": "INTEGER", "type": "Int64"},
     {"name": "machine_id", "sql": "INTEGER", "type": "Int64"},
@@ -53,5 +61,18 @@
     {"name": "low", "sql": "REAL", "type": "Float64"},
     {"name": "high", "sql": "REAL", "type": "Float64"},
     {"name": "total", "sql": "REAL", "type": "Float64"}
+  ],
+  "users": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "name", "sql": "TEXT", "type": "String"},
+    {"name": "email", "sql": "TEXT", "type": "String"},
+    {"name": "encrypted_password", "sql": "TEXT", "type": "String"},
+    {"name": "role", "sql": "TEXT", "type": "String", "default": "\"viewer\""},
+    {"name": "active", "sql": "BOOLEAN", "type": "Bool", "default": "true"},
+    {"name": "remember_created_at", "sql": "DATETIME", "type": "Time?"},
+    {"name": "failed_attempts", "sql": "INTEGER", "type": "Int64"},
+    {"name": "locked_at", "sql": "DATETIME", "type": "Time?"},
+    {"name": "created_at", "sql": "DATETIME", "type": "Time"},
+    {"name": "updated_at", "sql": "DATETIME", "type": "Time"}
   ]
 }

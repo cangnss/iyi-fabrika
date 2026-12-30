@@ -1,0 +1,35 @@
+<% content_for "title" do %>Duruşlar<% end %>
+<% content_for "path" do %><li>Duruşlar</li><% end %>
+<h1 class="sr-only">Duruşlar</h1>
+<section class="figures" id="figures" aria-label="Özet"></section>
+<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+  <section class="card min-w-0 bg-base-100 shadow-sm" id="stops" data-token="<%= csrf_token %>">
+    <div class="card-body gap-4 p-4 lg:p-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 class="card-title mr-auto">Duruş listesi</h2>
+        <div class="join" role="group" aria-label="Gösterilen süre">
+          <button type="button" class="btn btn-sm join-item" data-days="1">Bugün</button>
+          <button type="button" class="btn btn-sm join-item" data-days="7">Son 7 gün</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <select class="select w-full sm:w-52" id="machine" aria-label="Makine"><option value="">Bütün makineler</option></select>
+        <select class="select w-full sm:w-52" id="reason" aria-label="Neden">
+          <option value="">Bütün nedenler</option>
+          <option value="yok">Nedeni girilmedi</option>
+          <% Reason.kinds.each do |kind| %><option value="<%= kind[0] %>"><%= kind[1] %></option><% end %>
+        </select>
+      </div>
+      <div id="halts"></div>
+    </div>
+  </section>
+  <section class="card bg-base-100 shadow-sm">
+    <div class="card-body gap-4 p-4 lg:p-6">
+      <h2 class="card-title">Nedene göre süre</h2>
+      <ul class="flex flex-col gap-1" id="sums"></ul>
+    </div>
+  </section>
+</div>
+<div class="toast toast-center z-40" id="said" role="status"></div>
+<script src="/assets/grid.js" defer></script>
+<script src="/assets/stops.js" defer></script>

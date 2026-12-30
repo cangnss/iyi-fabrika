@@ -3,4 +3,12 @@ tr:
   errors:
     blank: "boş olamaz"
     too_long: "en fazla %{count} karakter olabilir"
-    taken: "başka bir makinede kullanılıyor"
+    taken: "zaten kullanılıyor"
+    too_short: "en az %{count} karakter olmalı"
+    invalid: "geçerli değil"
+    confirmation: "ilk yazdığınla aynı değil"
+    password_too_long: "en fazla %{count} karakter olabilir"
+  authentication:
+    invalid: "E-posta ya da parola yanlış."
+    last_attempt: "E-posta ya da parola yanlış. Bir kez daha yanlış girersen hesabın bir saat kilitlenir."
+    locked: "Çok fazla yanlış parola girildi, hesap kilitlendi. Bir saat sonra yeniden dene ya da yöneticinden yeni parola iste."

@@ -1,0 +1,26 @@
+# The first account, a manager's: open only while there is none.
+class SetupController < ApplicationController
+  skip_before_action :signed_in!
+  before_action :nobody_yet!
+
+  # GET /kurulum
+  def new
+    render "setup/new", layout: "door"
+  end
+
+  # POST /kurulum
+  def create
+    @user = User.new(params.require(:user).permit(:name, :email, :password, :password_confirmation))
+    @user.role = "manager"
+    if @user.save!
+      sign_in(@user)!
+      redirect_to "/", notice: "Hoş geldin #{@user.name}. Diğerlerini Kullanıcılar sayfasından ekleyebilirsin."
+    else
+      render "setup/new", layout: "door", status: 422
+    end
+  end
+
+  def nobody_yet : Unauthorized | DBError | Nil
+    User.count! == 0 ? nil : Unauthorized.new("Kurulum yapılmış.", "/giris")
+  end
+end

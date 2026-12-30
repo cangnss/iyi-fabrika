@@ -1,0 +1,88 @@
+import std/time::{Time}
+
+# Those who may sign in. Nobody is deleted: an account is closed, and the
+# reasons its user gave keep their name.
+class UsersController < ApplicationController
+  before_action :managers_only!
+  before_action :set_user, only: [:edit, :update]
+
+  def section : String
+    "kullanicilar"
+  end
+
+  # GET /kullanicilar
+  def index
+    render "users/index"
+  end
+
+  # GET /kullanicilar/liste?ara=ali&rol=operator&sirala=ad&yon=azalan&sayfa=2&adet=25
+  def list
+    words = plain(params[:ara]? || "").strip
+    role = params[:rol]? || ""
+    rows = User.order(:id).all!.select do |user|
+      (words == "" || plain(user.name).includes?(words) || user.email.includes?(words)) && (role == "" || user.role == role)
+    end
+    case params[:sirala]?
+    when "ad"  then rows = rows.sorted_by { |user| plain(user.name) }
+    when "rol" then rows = rows.sorted_by { |user| "#{User.roles.index { |one| one[0] == user.role } || 9} #{plain(user.name)}" }
+    end
+    rows = rows.reversed if params[:yon]? == "azalan"
+    page, size, pages = table_page(rows.size)
+    json({
+      items: rows.skip((page - 1) * size).first(size).map { |user|
+        {id: user.id, name: user.name, email: user.email, role: user.role, role_title: user.role_title, active: user.active, locked: user.access_locked?, me: myself?(user)}
+      },
+      total: rows.size,
+      page:  page,
+      size:  size,
+      pages: pages,
+    })
+  end
+
+  # GET /kullanicilar/yeni
+  def new
+    @user.role = "operator"
+    render "users/new"
+  end
+
+  # POST /kullanicilar
+  def create
+    @user = User.new(params.require(:user).permit(:name, :email, :role, :password))
+    if @user.save!
+      redirect_to "/kullanicilar", notice: "#{@user.name} eklendi. Parolasını ona sen ilet."
+    else
+      render "users/new", status: 422
+    end
+  end
+
+  # GET /kullanicilar/:id
+  def edit
+    render "users/edit"
+  end
+
+  # PATCH /kullanicilar/:id: a new password also opens a locked account. One's
+  # own role stays, and one's own account open, so that a manager is always
+  # left.
+  def update
+    form = params.require(:user)
+    fields = myself?(@user) ? form.permit(:name, :email) : form.permit(:name, :email, :role, :active, :password)
+    if form[:password] != "" && !myself?(@user)
+      @user.failed_attempts = 0_i64
+      @user.locked_at = nil
+    end
+    if @user.update(fields)!
+      redirect_to "/kullanicilar", notice: "#{@user.name} kaydedildi."
+    else
+      render "users/edit", status: 422
+    end
+  end
+
+  def myself?(user : User) : Bool
+    me = current_user
+    !me.nil? && me.id == user.id
+  end
+
+  private def set_user
+    @user = User.find(params[:id])!
+  end
+end

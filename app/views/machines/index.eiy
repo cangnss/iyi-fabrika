@@ -1,20 +1,29 @@
 <% content_for "title" do %>Makineler<% end %>
-<div class="head">
-  <h1>Makineler</h1>
-  <a class="button" href="/makineler/yeni">Makine ekle</a>
-</div>
-<ul class="park" id="park">
-  <% @machines.each do |machine| %>
-    <% state = state_of(machine) %>
-    <li data-id="<%= machine.id %>">
-      <span class="plate <%= state[0] %>"><svg aria-hidden="true"><use href="#kind-<%= machine.kind %>"/></svg></span>
-      <span class="who"><b><%= machine.title %></b><span><%= machine.kind_title %><%= machine.simulated ? ", simülasyon" : "" %></span></span>
-      <span class="how"><%= state[1] %></span>
-      <a class="live" href="/makineler/<%= machine.id %>/canli" aria-label="<%= machine.title %>: canlı veri"><i></i>Canlı veri</a>
-      <a href="/makineler/<%= machine.id %>" aria-label="<%= machine.title %>: düzenle">Düzenle</a>
-    </li>
-  <% end %>
-</ul>
-<% if @machines.empty? %>
-  <p>Henüz makine yok. İlkini ekle, verisi birkaç saniye içinde panoya gelir.</p>
-<% end %>
+<% content_for "path" do %><li>Makineler</li><% end %>
+<section class="card bg-base-100 shadow-sm">
+  <div class="card-body gap-4 p-4 lg:p-6">
+    <div class="flex flex-wrap items-center gap-3">
+      <h1 class="card-title mr-auto text-xl">Makineler</h1>
+      <% if (user = current_user) && user.may_manage? %><a class="btn btn-primary" href="/makineler/yeni"><svg class="sign size-5" aria-hidden="true"><use href="#go-new"/></svg>Makine ekle</a><% end %>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <label class="input w-full sm:w-64"><svg class="sign size-4 opacity-60" aria-hidden="true"><use href="#go-search"/></svg><input type="search" id="search" placeholder="Ada göre ara" aria-label="Ada göre ara" autocomplete="off"></label>
+      <select class="select w-full sm:w-44" id="kind" aria-label="Tür">
+        <option value="">Bütün türler</option>
+        <% Machine.kinds.each do |kind| %><option value="<%= kind[1] %>"><%= kind[0] %></option><% end %>
+        <option value="real">Gerçek makine</option>
+      </select>
+      <select class="select w-full sm:w-44" id="state" aria-label="Durum">
+        <option value="">Bütün durumlar</option>
+        <option value="running">Çalışıyor</option>
+        <option value="stopped">Duruyor</option>
+        <option value="silent">Cevap yok</option>
+        <option value="unknown">Veri yok</option>
+        <option value="off">İzlenmiyor</option>
+      </select>
+    </div>
+    <div id="park"></div>
+  </div>
+</section>
+<script src="/assets/grid.js" defer></script>
+<script src="/assets/machines.js" defer></script>

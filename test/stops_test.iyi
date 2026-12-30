@@ -1,0 +1,99 @@
+import std/json::{Any, JSON}
+import std/time::{Span, Time}
+
+app = RouteHandler.new(routes)
+sign_in(users(:manager))
+
+def look(app : RouteHandler, query : String = "") : Any
+  JSON.parse?(dispatch(app, "GET", "/duruslar/liste#{query}").response.body).as(Any)
+end
+
+def ids(said : Any) : Array(Int64)
+  said["items"].as_a?.as(Array(Any)).map { |one| one["id"].as_i64? || 0_i64 }
+end
+
+def give(app : RouteHandler, id : Int64, reason : String) : Int32
+  dispatch(app, form_request("PATCH", "/duruslar/#{id}", "neden=#{reason}")).response.status_code
+end
+
+def stop(machine : Machine, ago : Int64, seconds : Int64, state : String = "stopped") : Period
+  from = Time.utc - Span.seconds(ago)
+  Period.create(machine_id: machine.id, state: state, started_at: from, ended_at: from + Span.seconds(seconds)).as(Period)
+end
+
+test "the page opens" do
+  body = dispatch(app, "GET", "/duruslar").response.body
+  assert body.includes?("Malzeme bekleme")
+end
+
+test "a reason is given, changed and taken back" do
+  id = periods(:long_ago).id
+  assert give(app, id, "fault") == 200
+  assert Reason.where(period_id: id).first.as(Reason).kind == "fault"
+  assert give(app, id, "setup") == 200
+  assert Reason.where(period_id: id).count.as(Int64) == 1
+  assert Reason.where(period_id: id).first.as(Reason).kind == "setup"
+  assert give(app, id, "") == 200
+  assert Reason.where(period_id: id).count.as(Int64) == 0
+  assert give(app, id, "") == 200
+end
+
+test "no other reason, and none for what is no stop" do
+  assert give(app, periods(:long_ago).id, "ghosts") == 422
+  assert give(app, periods(:ran).id, "fault") == 422
+  assert give(app, 999999_i64, "fault") == 404
+  assert Reason.count.as(Int64) == 0
+end
+
+# The rest is written so that it holds at midnight too: seven days back are
+# always there.
+test "the list has the stops of the days asked for, the newest first" do
+  machine = machines(:cnc)
+  other = machines(:gone)
+  first = stop(machine, 7200_i64, 60_i64)
+  second = stop(other, 3600_i64, 120_i64)
+  stop(machine, 1800_i64, 30_i64, "silent")
+  give(app, first.id, "fault")
+  said = look(app, "?gun=7")
+  assert said["items"].as_a?.as(Array(Any)).map { |one| one["id"].as_i64? } == [second.id, first.id]
+  assert said["items"][1]["reason"].as_s == "fault"
+  assert said["items"][0]["present"].as_bool? == false
+  assert said["totals"].as_a?.as(Array(Any)).map { |one| one["seconds"].as_i64? } == [120_i64, 60_i64]
+
+  only = look(app, "?gun=7&makine=#{machine.id}")
+  assert only["items"].as_a?.as(Array(Any)).size == 1
+  missing = look(app, "?gun=7&neden=yok")
+  assert missing["items"].as_a?.as(Array(Any)).map { |one| one["id"].as_i64? } == [second.id]
+  assert missing["totals"].as_a?.as(Array(Any)).size == 2
+end
+
+test "the list comes in pages, sorted as asked" do
+  machine = machines(:cnc)
+  Period.where_sql("id > 0").delete_all.as(Int64)
+  made = Array(Int64).new(12) { |i| stop(machine, 5000_i64 - i.to_i64 * 100_i64, (i + 1).to_i64).id }
+  first = look(app, "?gun=7")
+  assert first["total"].as_i64? == 12
+  assert first["page"].as_i64? == 1
+  assert first["pages"].as_i64? == 2
+  assert ids(first) == made.reversed.first(10)
+  assert ids(look(app, "?gun=7&sayfa=2")) == made.first(2).reversed
+  # Past the end is the last page, and no size but those offered.
+  assert ids(look(app, "?gun=7&sayfa=99&adet=7")) == made.first(2).reversed
+  assert ids(look(app, "?gun=7&adet=25")).size == 12
+  assert ids(look(app, "?gun=7&yon=artan")).first == made.first
+  assert ids(look(app, "?gun=7&sirala=sure")).first == made.last
+  assert ids(look(app, "?gun=7&sirala=sure&yon=artan")).first == made.first
+end
+
+test "a stop that goes on is said to, and grows by itself" do
+  machine = machines(:cnc)
+  said = conditions(:cnc)
+  said.state = "stopped"
+  said.read_at = Time.utc
+  said.save.as(Bool)
+  now = stop(machine, 300_i64, 290_i64)
+  found = look(app, "?gun=7")["items"][0]
+  assert found["id"].as_i64? == now.id
+  assert found["present"].as_bool? == true
+  assert (found["to"].as_i64? || 0_i64) - (found["from"].as_i64? || 0_i64) >= 300000_i64
+end

@@ -1,0 +1,28 @@
+<% form_with model: @user, url: url, class: "card w-full max-w-2xl bg-base-100 shadow-sm" do |f| %>
+  <div class="card-body gap-5">
+    <h1 class="card-title text-xl"><%= heading %></h1>
+    <%= render "_who.eiy", f: f %>
+    <% if mine %>
+    <p>Rolün: <b><%= @user.role_title %></b>. Kendi rolünü değiştiremezsin, hesabını kapatamazsın. Parolan için <a class="link" href="/hesabim">Parola değiştir</a> sayfası var.</p>
+    <% else %>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend text-base">Rol</legend>
+      <div class="grid gap-3">
+        <% User.roles.each do |one| %>
+          <label class="flex cursor-pointer items-center gap-3 rounded-box border border-base-300 p-3 has-checked:border-primary has-checked:bg-primary/10">
+            <input type="radio" class="radio radio-primary" name="user[role]" value="<%= one[0] %>"<% if @user.role == one[0] %> checked<% end %>>
+            <span><b class="block text-base"><%= one[1] %></b><span class="text-sm opacity-70"><%= one[2] %></span></span>
+          </label>
+        <% end %>
+      </div>
+      <% @user.errors.on("role").each do |reason| %><p class="text-base text-error">Rol <%= reason %></p><% end %>
+    </fieldset>
+    <%= render "_password.eiy", f: f, field: "password", title: fresh ? "Parola" : "Yeni parola", hint: fresh ? "En az 8 karakter. Kullanıcı sonra kendisi değiştirebilir." : "Boş bırakırsan parolası aynı kalır.", needed: fresh %>
+    <% if !fresh %><label class="flex w-fit cursor-pointer items-center gap-3"><%= f.check_box :active, class: "toggle toggle-primary" %> Giriş yapabilsin</label><% end %>
+    <% end %>
+    <div class="card-actions">
+      <%= f.submit button, class: "btn btn-primary" %>
+      <a class="btn btn-ghost" href="/kullanicilar">Vazgeç</a>
+    </div>
+  </div>
+<% end %>

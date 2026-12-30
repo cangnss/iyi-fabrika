@@ -1,0 +1,11 @@
+<% content_for "title" do %>Parola değiştir<% end %>
+<% content_for "path" do %><li>Parola değiştir</li><% end %>
+<% form_with model: @user, url: "/hesabim", method: :patch, class: "card w-full max-w-2xl bg-base-100 shadow-sm" do |f| %>
+  <div class="card-body gap-5">
+    <h1 class="card-title text-xl">Parola değiştir</h1>
+    <%= render "../users/_password.eiy", f: f, field: "current_password", title: "Şimdiki parola", hint: "", needed: true %>
+    <%= render "../users/_password.eiy", f: f, field: "password", title: "Yeni parola", hint: "En az 8 karakter", needed: true %>
+    <%= render "../users/_password.eiy", f: f, field: "password_confirmation", title: "Yeni parola, yeniden", hint: "", needed: true %>
+    <div class="card-actions"><%= f.submit "Değiştir", class: "btn btn-primary" %></div>
+  </div>
+<% end %>

@@ -109,7 +109,56 @@
     }
     return { now, readings: look(machine, now, now).readings, messages };
   };
-  window.demo = { status, flow };
+  // The stops of the last days. What the visitor has not said is made up for
+  // those that are a while ago, so that there is something to compare.
+  const REASONS = ["material", "material", "material", "setup", "setup", "tool", "tool", "fault", "break", "break", "service", "other"], GIVEN = `${KEY}-reasons`;
+  let given = null;
+  const reasons = () => {
+    try { return JSON.parse(localStorage.getItem(GIVEN)) || given || {}; } catch { return given || {}; }
+  };
+  const reason = (id, kind) => {
+    given = { ...reasons(), [id]: kind };
+    try { localStorage.setItem(GIVEN, JSON.stringify(given)); } catch { /* until the page is left */ }
+    return { id, reason: kind || null };
+  };
+  // A page of *all*, as the server cuts it.
+  const cut = (all, page, size) => {
+    const pages = Math.max(1, Math.ceil(all.length / size)), at = Math.min(Math.max(1, page), pages);
+    return { items: all.slice((at - 1) * size, at * size), total: all.length, page: at, size, pages };
+  };
+  const plain = (text) => text.replace(/[İIı]/g, "i").replace(/[Şş]/g, "s").replace(/[Ğğ]/g, "g").replace(/[Üü]/g, "u").replace(/[Öö]/g, "o").replace(/[Çç]/g, "c").toLowerCase();
+  const by = (list, key, down) => list.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) * (down ? -1 : 1));
+  const park = ({ words, kind, state, page, size, sort, down }) => {
+    const now = Date.now(), all = machines().map((one) => {
+      const said = look(one, now, now);
+      return { id: one.id, title: one.title, kind: one.kind, kind_title: KINDS[one.kind].title, simulated: true, active: one.active, state: one.active ? said.state : "off", read_at: one.active ? said.read_at : null };
+    }).filter((one) => plain(one.title).includes(plain(words)) && (!kind || one.kind === kind) && (!state || one.state === state));
+    const keys = { ad: (one) => plain(one.title), tur: (one) => `${plain(one.kind_title)} ${plain(one.title)}`, durum: (one) => `${["stopped", "silent", "unknown", "running", "off"].indexOf(one.state)} ${plain(one.title)}` };
+    return { now, ...cut(keys[sort] ? by(all, keys[sort], down) : all, page, size) };
+  };
+  const stops = ({ days, machine, why, page, size, sort, down }) => {
+    const now = Date.now(), from = midnight(now) - (days - 1) * 1440 * MINUTE, said = reasons(), totals = new Map(), found = [];
+    for (const one of machines()) {
+      if (machine && one.id !== Number(machine)) continue;
+      for (let day = from; day < now; day += 1440 * MINUTE) {
+        if (day + 1440 * MINUTE <= one.since) continue;
+        for (const period of dayOf(one, day).periods) {
+          if (period.state !== "stopped" || period.from >= now) continue;
+          const id = `${one.id}-${period.from}`, roll = dice(period.from / 1000 + one.id), present = one.active && period.to > now, to = Math.min(period.to, now);
+          const old = now - period.from > 90 * MINUTE && roll() < 0.9 ? REASONS[Math.floor(roll() * REASONS.length)] : null;
+          const kind = id in said ? said[id] || null : old, sum = totals.get(kind) || { reason: kind, count: 0, seconds: 0 };
+          sum.count++;
+          sum.seconds += (to - period.from) / 1000;
+          totals.set(kind, sum);
+          if (!why || why === (kind || "yok")) found.push({ id, machine: one.id, from: period.from, to, present, reason: kind });
+        }
+      }
+    }
+    const title = (one) => plain(machines().find((other) => other.id === one.machine).title);
+    by(by(found, (one) => one.from, true), sort === "makine" ? title : sort === "sure" ? (one) => one.to - one.from : (one) => one.from, down);
+    return { now, from, machines: machines().map(({ id, title, kind }) => ({ id, title, kind })), totals: [...totals.values()], ...cut(found, page, size) };
+  };
+  window.demo = { status, flow, stops, reason, machines: park };
 
   // The other pages: the list, and the form for a new machine or an old one.
   const say = (words) => { try { sessionStorage.setItem(KEY, words); } catch { /* said to nobody */ } };
@@ -117,32 +166,14 @@
     let words = null;
     try { words = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch { /* nothing to say */ }
     if (words) {
-      const notice = document.createElement("p");
-      notice.className = "notice good";
+      const notice = document.createElement("div");
+      notice.className = "alert alert-success alert-soft";
       notice.setAttribute("role", "status");
       notice.textContent = words;
-      document.querySelector(".demo").after(notice);
+      document.getElementById("demo").after(notice);
     }
 
-    const park = document.getElementById("park");
-    if (park) {
-      const seen = new Map(status(60).machines.map((one) => [one.name, one.state]));
-      const STATES = { running: "Çalışıyor", stopped: "Duruyor", silent: "Cevap yok", unknown: "Veri yok" };
-      park.replaceChildren(...machines().map((machine) => {
-        const row = document.createElement("li"), state = seen.get(`makine-${machine.id}`);
-        row.dataset.id = machine.id;
-        row.innerHTML = `<span class="plate ${state || "unknown"}"><svg aria-hidden="true"><use href="#kind-${machine.kind}"/></svg></span>
-          <span class="who"><b></b><span>${KINDS[machine.kind].title}, simülasyon</span></span>
-          <span class="how">${state ? STATES[state] : "İzlenmiyor"}</span>
-          <a class="live" href="canli.html?id=${machine.id}"><i></i>Canlı veri</a><a href="duzenle.html?id=${machine.id}">Düzenle</a>`;
-        row.querySelector("b").textContent = machine.title;
-        row.querySelector(".live").setAttribute("aria-label", `${machine.title}: canlı veri`);
-        row.querySelector("a:last-child").setAttribute("aria-label", `${machine.title}: düzenle`);
-        return row;
-      }));
-    }
-
-    const form = document.querySelector("form.form");
+    const form = document.getElementById("machine-form");
     if (form) {
       const list = machines(), id = Number(new URLSearchParams(location.search).get("id")), old = list.find((one) => one.id === id);
       const title = form.querySelector("[name='machine[title]']"), active = form.querySelector("input[type=checkbox]");
@@ -154,15 +185,16 @@
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         const name = title.value.trim(), kind = form.querySelector("[name='machine[kind]']:checked").value;
-        const wrong = !name ? "Ad boş olamaz" : list.some((one) => one !== old && one.title === name) ? "Ad başka bir makinede kullanılıyor" : null;
-        form.querySelector(".wrong")?.remove();
-        title.toggleAttribute("aria-invalid", false);
+        const wrong = !name ? "Ad boş olamaz" : list.some((one) => one !== old && one.title === name) ? "Ad zaten kullanılıyor" : null;
+        form.querySelector("[data-wrong]")?.remove();
+        title.classList.remove("input-error");
         if (wrong) {
           const line = document.createElement("p");
-          line.className = "wrong";
+          line.className = "text-base text-error";
+          line.dataset.wrong = "";
           line.textContent = wrong;
           title.after(line);
-          title.setAttribute("aria-invalid", "true");
+          title.classList.add("input-error");
           title.focus();
           return;
         }

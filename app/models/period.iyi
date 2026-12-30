@@ -8,6 +8,7 @@ import std/time::{Time}
 
 class Period < ApplicationRecord
   belongs_to machine : Machine
+  has_one reason : Reason, dependent: :destroy
 
   # Its seconds after *from*.
   def seconds_after(from : Time) : Int64

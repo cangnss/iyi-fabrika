@@ -1,2 +1,3 @@
 <% content_for "title" do %>Makine ekle<% end %>
+<% content_for "path" do %><li><a href="/makineler">Makineler</a></li><li>Makine ekle</li><% end %>
 <%= render "_form.eiy", heading: "Makine ekle", button: "Ekle", url: "/makineler" %>

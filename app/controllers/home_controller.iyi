@@ -59,12 +59,4 @@ class HomeController < ApplicationController
     end
     json({now: now.to_unix_ms, back: back, machines: machines})
   end
-
-  # When the day began in the factory, wherever the server is.
-  private def midnight(now : Time) : Time
-    place = Time::Location.load("Europe/Istanbul")
-    place = Time::Location.fixed(3 * 3600) unless place.is_a?(Time::Location)
-    here = now.in(place)
-    Time.local(here.year, here.month, here.day, location: place).to_utc
-  end
 end

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duruşlar – iyi-fabrika</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/demo.js"></script><script src="assets/fabrika.js"></script>
+</head>
+
+<body class="bg-base-200" data-role="manager">
+  <svg width="0" height="0" class="absolute" aria-hidden="true">
+  <symbol id="kind-cnc" viewBox="0 0 24 24"><path d="M5 3h14v6H5zM10 9h4v3l-2 3-2-3zM3 21v-3h18v3M7 18v-2h10v2"/></symbol>
+  <symbol id="kind-press" viewBox="0 0 24 24"><path d="M4 21V3h16v18M4 7h16M12 7v3M8 10h8v3H8zM8 17h8M2 21h20"/></symbol>
+  <symbol id="kind-oven" viewBox="0 0 24 24"><path d="M4 3h16v18H4zM4 8h16M7 11h10v7H7zM7 5.5h.01M11 5.5h.01M12 16.5c-1.500 0-2-1-1.500-2l1.500-2 1.500 2c.5 1 0 2-1.500 2z"/></symbol>
+  <symbol id="kind-compressor" viewBox="0 0 24 24"><path d="M6 10h12a3 3 0 0 1 0 8H6a3 3 0 0 1 0-8zM6 18v3M18 18v3M9 10V7h6v3M12 7V5M9.500 5a2.500 2.500 0 0 1 5 0z"/></symbol>
+  <symbol id="kind-" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM8 18v3M16 18v3M7 9h6M7 12h6M17 10.500h.01M12 6V3"/></symbol>
+  <symbol id="go-board" viewBox="0 0 24 24"><path d="M3 5h11M8 10h13M3 15h8M13 20h8"/></symbol>
+  <symbol id="go-machines" viewBox="0 0 24 24"><path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/></symbol>
+  <symbol id="go-stops" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM9.500 9v6M14.500 9v6"/></symbol>
+  <symbol id="go-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="go-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="go-theme" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18" /><path d="M12 5v14M14.500 6.500v11M17 8.500v7"/></symbol>
+  <symbol id="go-search" viewBox="0 0 24 24"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L21 21"/></symbol>
+  <symbol id="go-user" viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.500-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="go-new" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+  <div class="drawer lg:drawer-open">
+    <input id="menu" type="checkbox" class="drawer-toggle" aria-label="Menü">
+    <script>fabrika.menu()</script>
+    <div class="drawer-content flex min-h-screen min-w-0 flex-col">
+      <header class="navbar sticky top-0 z-20 gap-1 border-b border-base-300 bg-base-100 px-4">
+        <label for="menu" class="btn btn-square btn-ghost" title="Menüyü aç ya da kapat"><svg class="sign size-5" aria-hidden="true"><use href="#go-menu"/></svg></label>
+        <div class="breadcrumbs min-w-0 flex-1 px-2 text-sm"><ul><li>Duruşlar</li></ul></div>
+        <button type="button" class="btn btn-square btn-ghost" id="theme" aria-label="Açık ya da koyu tema" title="Açık ya da koyu tema"><svg class="sign size-5" aria-hidden="true"><use href="#go-theme"/></svg></button>
+        
+        
+      </header>
+      <main class="flex w-full flex-1 flex-col gap-6 p-4 lg:p-6"><div class="alert alert-info alert-soft" id="demo"><span>Bu bir demo: sunucu yok, veriyi tarayıcın üretiyor ve eklediğin makineleri yalnızca sen görürsün. Gerçeğinde veri Modbus ve MQTT ile gelir. <a class="link" href="https://github.com/cangnss/iyi-fabrika">Kaynak kodu</a></span></div>
+        
+        
+        <div role="alert" class="alert alert-error alert-soft" id="notice" hidden></div>
+        
+
+<h1 class="sr-only">Duruşlar</h1>
+<section class="figures" id="figures" aria-label="Özet"></section>
+<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+  <section class="card min-w-0 bg-base-100 shadow-sm" id="stops" >
+    <div class="card-body gap-4 p-4 lg:p-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 class="card-title mr-auto">Duruş listesi</h2>
+        <div class="join" role="group" aria-label="Gösterilen süre">
+          <button type="button" class="btn btn-sm join-item" data-days="1">Bugün</button>
+          <button type="button" class="btn btn-sm join-item" data-days="7">Son 7 gün</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <select class="select w-full sm:w-52" id="machine" aria-label="Makine"><option value="">Bütün makineler</option></select>
+        <select class="select w-full sm:w-52" id="reason" aria-label="Neden">
+          <option value="">Bütün nedenler</option>
+          <option value="yok">Nedeni girilmedi</option>
+          <option value="material">Malzeme bekleme</option><option value="setup">Ayar</option><option value="tool">Takım değişimi</option><option value="fault">Arıza</option><option value="service">Bakım</option><option value="break">Mola</option><option value="other">Diğer</option>
+        </select>
+      </div>
+      <div id="halts"></div>
+    </div>
+  </section>
+  <section class="card bg-base-100 shadow-sm">
+    <div class="card-body gap-4 p-4 lg:p-6">
+      <h2 class="card-title">Nedene göre süre</h2>
+      <ul class="flex flex-col gap-1" id="sums"></ul>
+    </div>
+  </section>
+</div>
+<div class="toast toast-center z-40" id="said" role="status"></div>
+<script src="assets/grid.js" defer></script>
+<script src="assets/stops.js" defer></script>
+
+      </main>
+    </div>
+    <div class="drawer-side z-30 is-drawer-close:overflow-visible">
+      <label for="menu" class="drawer-overlay" aria-label="Menüyü kapat"></label>
+      <aside class="flex min-h-full flex-col border-r border-base-300 bg-base-100 is-drawer-close:w-16 is-drawer-open:w-60">
+        <a class="flex h-16 items-center gap-3 px-4 text-xl font-semibold" href="index.html"><img src="icon.svg" alt="" class="size-8"><span class="is-drawer-close:hidden">iyi-fabrika</span></a>
+        <nav aria-label="Sayfalar">
+          <ul class="menu w-full gap-1 px-3 text-base [--menu-active-bg:var(--color-primary)] [--menu-active-fg:var(--color-primary-content)]">
+            <li><a href="index.html" class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Canlı pano"><svg class="sign size-5" aria-hidden="true"><use href="#go-board"/></svg><span class="is-drawer-close:hidden">Canlı pano</span></a></li>
+            <li><a href="makineler.html" class="is-drawer-close:tooltip is-drawer-close:tooltip-right" data-tip="Makineler"><svg class="sign size-5" aria-hidden="true"><use href="#go-machines"/></svg><span class="is-drawer-close:hidden">Makineler</span></a></li>
+            <li><a href="duruslar.html" class="is-drawer-close:tooltip is-drawer-close:tooltip-right menu-active" data-tip="Duruşlar" aria-current="page"><svg class="sign size-5" aria-hidden="true"><use href="#go-stops"/></svg><span class="is-drawer-close:hidden">Duruşlar</span></a></li>
+            
+            
+          </ul>
+        </nav>
+      </aside>
+    </div>
+  </div>
+</body>
+</html>

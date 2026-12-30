@@ -1,0 +1,27 @@
+# Columns of reasons (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id          Int64
+#   period_id   Int64
+#   kind        String
+#   created_at  Time?
+#   updated_at  Time?
+#   user_id     Int64?
+class Reason < ApplicationRecord
+  belongs_to period : Period
+
+  # The reasons to choose from, the usual ones first.
+  def self.kinds : Array(Tuple(String, String))
+    [
+      {"material", "Malzeme bekleme"},
+      {"setup", "Ayar"},
+      {"tool", "Takım değişimi"},
+      {"fault", "Arıza"},
+      {"service", "Bakım"},
+      {"break", "Mola"},
+      {"other", "Diğer"},
+    ]
+  end
+
+  def validate(errors : Errors) : Nil
+    errors.add("kind", "listeden seçilmeli") if Reason.kinds.none? { |one| one[0] == kind }
+  end
+end

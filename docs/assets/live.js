@@ -1,9 +1,9 @@
 // One machine, message by message: asks for the new ones every second.
 (() => {
-  const { STATES, make, draw, icon, number, clock, lasting, told, status, flow } = window.fabrika;
+  const { STATES, make, draw, icon, badge, stat, number, clock, lasting, told, status, flow, edit, demo, tell, grid: table } = window.fabrika;
   const find = (id) => document.getElementById(id);
   const id = find("live").dataset.id || new URLSearchParams(location.search).get("id");
-  const LONGEST = 300000, SHORTEST = 20000, ROWS = 60, LEFT = 40, TOP = 8;
+  const LONGEST = 300000, SHORTEST = 20000, LEFT = 40, TOP = 8;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const lanes = new Map();
   let messages = [], readings = [], last = 0, ahead = null, paused = false, failed = 0;
@@ -18,12 +18,12 @@
   const x = (at) => right + (at - base) * scale;
 
   function lane(name, height) {
-    const it = { name, height, title: make("dt"), value: make("dd"), svg: draw("svg", { viewBox: `0 0 600 ${height}`, height }), rect: draw("rect", { x: LEFT, y: 0, height }), move: draw("g", {}), grid: draw("g", {}), over: draw("g", {}) };
+    const it = { name, height, title: make("dt", { className: "text-sm opacity-70" }), value: make("dd", { className: "text-3xl font-semibold whitespace-nowrap" }), svg: draw("svg", { class: "chart", viewBox: `0 0 600 ${height}`, height }), rect: draw("rect", { x: LEFT, y: 0, height }), move: draw("g", {}), grid: draw("g", {}), over: draw("g", {}) };
     const mask = draw("clipPath", { id: `clip-${name}` }), inside = draw("g", { "clip-path": `url(#clip-${name})` });
     mask.append(it.rect);
     inside.append(it.move);
     it.svg.append(mask, it.grid, inside, it.over);
-    it.root = make("div", { className: "one" }, make("dl", {}, it.title, it.value), it.svg);
+    it.root = make("div", { className: "grid gap-x-4 gap-y-1 sm:grid-cols-[9rem_minmax(0,1fr)]" }, make("dl", { className: "flex items-baseline justify-between sm:block" }, it.title, it.value), it.svg);
     it.svg.addEventListener("pointermove", (event) => { pointed = event.clientX - it.svg.getBoundingClientRect().left; point(); });
     it.svg.addEventListener("pointerleave", () => { pointed = null; point(); });
     return it;
@@ -54,7 +54,7 @@
   function line(it) {
     const reading = readings.find((one) => one.name === it.name), points = messages.filter((one) => one.values[it.name] !== undefined && one.at >= base - span - 10000);
     it.title.textContent = reading.title;
-    it.value.replaceChildren(reading.value === null ? "–" : number(reading.value, 1), make("small", { textContent: ` ${reading.unit}` }));
+    it.value.replaceChildren(reading.value === null ? "–" : number(reading.value, 1), make("span", { className: "text-base font-normal opacity-70", textContent: ` ${reading.unit}` }));
     it.svg.setAttribute("role", "img");
     it.svg.setAttribute("aria-label", `${reading.title}, son ${lasting(span)}`);
     if (!points.length) return;
@@ -63,7 +63,7 @@
     const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200].find((one) => (high - low) / one <= 4) || 500;
     it.y = (value) => floor - ((value - low) / (high - low)) * (floor - TOP);
     for (let value = Math.ceil(low / step) * step; value <= high; value += step) {
-      it.grid.append(draw("line", { class: "grid", x1: LEFT, x2: right, y1: it.y(value), y2: it.y(value) }),
+      it.grid.append(draw("line", { class: "grid-line", x1: LEFT, x2: right, y1: it.y(value), y2: it.y(value) }),
         draw("text", { x: LEFT - 7, y: it.y(value) + 4, "text-anchor": "end" }, number(Math.abs(value) < step / 10 ? 0 : value, step < 1 ? 1 : 0)));
     }
     let path = "", before = null;
@@ -82,7 +82,7 @@
       if (near) now.to = one.at;
       if (!near || now.state !== one.state) bands.push({ state: one.state, from: one.at, to: one.at });
     }
-    it.move.append(...bands.map((one, i) => draw("rect", { class: one.state, x: x(one.from), y: 0, height: 20,
+    it.move.append(...bands.map((one, i) => draw("rect", { class: `s-${one.state}`, x: x(one.from), y: 0, height: 20,
       width: Math.max(1, (one.to - one.from + (i === bands.length - 1 ? 15000 : 0)) * scale) })));
     const step = span > 150000 ? 60000 : width < 500 ? 30000 : span > 60000 ? 15000 : 5000;
     for (let at = Math.ceil((base - span) / step) * step; at < base + step; at += step) {
@@ -112,24 +112,28 @@
     }
   }
 
-  function row(message, fresh) {
-    return make("tr", { className: fresh ? "fresh" : "" }, make("td", { textContent: clock(message.at, true) }),
-      make("td", {}, make("i", { className: `key ${message.state}` }), STATES[message.state]),
-      ...readings.map((one) => make("td", { textContent: message.values[one.name] === undefined ? "–" : number(message.values[one.name], 1) })),
-      ...(messages.some((one) => one.counter !== null) ? [make("td", { textContent: message.counter === null ? "–" : number(message.counter, 0) })] : []),
-      make("td", { textContent: message.number }));
-  }
-
-  function columns() {
-    const names = ["Saat", "Durum", ...readings.map((one) => `${one.title} (${one.unit})`), ...(messages.some((one) => one.counter !== null) ? ["Sayaç"] : []), "Mesaj no"];
-    if (find("columns").dataset.shown === names.join()) return false;
-    find("columns").dataset.shown = names.join();
-    find("columns").replaceChildren(make("tr", {}, ...names.map((name) => make("th", { scope: "col", textContent: name }))));
-    return true;
+  // The messages as a table: its columns are what the machine measures.
+  let list = null, shape = "", newest = Infinity;
+  function rows() {
+    const counts = messages.some((one) => one.counter !== null), now = JSON.stringify([readings.map((one) => [one.title, one.unit]), counts]);
+    if (now !== shape) {
+      const right = "text-right tabular-nums whitespace-nowrap", old = list;
+      shape = now;
+      find("messages").replaceChildren();
+      list = table(find("messages"), {
+        columns: [{ title: "Saat", className: "tabular-nums" }, { title: "Durum" }, ...readings.map((one) => ({ title: `${one.title} (${one.unit})`, className: right })),
+          ...(counts ? [{ title: "Sayaç", className: `hidden sm:table-cell ${right}` }] : []), { title: "Mesaj no", className: `hidden sm:table-cell ${right}` }],
+        empty: "Henüz mesaj gelmedi.", size: old ? old.size : 10,
+        row: (one) => ({ className: one.id > newest ? "fresh" : "", cells: [clock(one.at, true), badge(one.state, "badge-sm"),
+          ...readings.map((reading) => (one.values[reading.name] === undefined ? "–" : number(one.values[reading.name], 1))), ...(counts ? [one.counter === null ? "–" : number(one.counter, 0)] : []), String(one.number)] }),
+        change: () => list.cut(messages.slice().reverse()),
+      });
+    }
+    list.cut(messages.slice().reverse());
+    newest = last || Infinity;
   }
 
   function take(said) {
-    const first = ahead === null;
     ahead = said.now - Date.now();
     readings = said.readings;
     messages = messages.concat(said.messages).filter((one) => one.at > said.now - LONGEST - 20000);
@@ -141,36 +145,37 @@
       find("lanes").replaceChildren(...[...lanes.values()].map((it) => it.root));
     }
     plot();
-    const body = find("messages");
-    if (columns()) body.replaceChildren(...messages.slice(-ROWS).reverse().map((one) => row(one, false)));
-    else for (const one of said.messages) body.prepend(row(one, !first));
-    while (body.children.length > ROWS) body.lastElementChild.remove();
+    rows();
   }
 
   // The rest changes slowly.
-  function about(machine, now) {
-    const away = machine.state === "silent" || machine.state === "unknown";
-    find("title").textContent = machine.title;
-    document.title = `${machine.title}, canlı veri – iyi-fabrika`;
-    find("lamp").className = `lamp ${machine.state}`;
-    find("sign").replaceChildren(icon(`kind-${machine.kind}`));
-    find("state").textContent = told(machine, now) + (machine.simulated ? ", simülasyon" : "");
-    find("live").classList.toggle("old", away);
-    const seen = machine.running + machine.stopped + machine.silent, fact = (title, value) => [make("dt", { textContent: title }), make("dd", { textContent: value })];
-    find("facts").replaceChildren(...(machine.pieces === null ? [] : fact("Üretilen", `${number(machine.pieces, 0)} parça`)),
-      ...fact("Çalışma oranı", seen ? `%${Math.round((machine.running / seen) * 100)}` : "–"), ...fact("Toplam duruş", lasting(machine.stopped * 1000)),
-      ...fact("Cevap vermediği süre", lasting(machine.silent * 1000)), ...fact("Kaybolan mesaj", number(machine.missing, 0)));
-    const stops = machine.periods.filter((one) => one.state !== "running").reverse();
-    find("stops").replaceChildren(...(stops.length ? stops.slice(0, 8).map((one) => {
-      const present = one === stops[0] && machine.periods[machine.periods.length - 1] === one && !away;
-      return make("li", {}, make("i", { className: `key ${one.state}` }), make("span", { textContent: `${clock(one.from)} – ${present ? "şimdi" : clock(one.to)}` }), make("b", { textContent: lasting((present ? now : one.to) - one.from) }));
-    }) : [make("li", { textContent: "Hiç durmadı." })]));
-  }
+  const stops = table(find("stops"), {
+    columns: [{ title: "Zaman", className: "tabular-nums whitespace-nowrap" }, { title: "Durum" }, { title: "Süre", className: "text-right whitespace-nowrap" }],
+    empty: "Hiç durmadı.",
+    row: () => { const cells = [make("span"), make("span"), make("span")]; return { cells, fill: (one) => {
+      cells[0].textContent = `${clock(one.from)} – ${one.present ? "şimdi" : clock(one.to)}`;
+      if (!cells[1].firstChild) cells[1].append(badge(one.state, "badge-sm"));
+      cells[2].textContent = lasting(one.to - one.from);
+    } }; },
+    change: () => stops.cut(stopped),
+  });
+  let stopped = [];
 
-  const tell = (words) => {
-    find("notice").hidden = !words;
-    if (find("notice").textContent !== (words || "")) find("notice").textContent = words || "";
-  };
+  function about(machine, now) {
+    const away = machine.state === "silent" || machine.state === "unknown", seen = machine.running + machine.stopped + machine.silent;
+    find("title").textContent = find("here").textContent = machine.title;
+    document.title = `${machine.title}, canlı veri – iyi-fabrika`;
+    find("sign").replaceChildren(icon(`kind-${machine.kind}`, "size-9"));
+    find("badge").replaceWith(Object.assign(badge(machine.state), { id: "badge" }));
+    find("state").textContent = told(machine, now) + (machine.simulated ? ", simülasyon" : "");
+    find("facts").replaceChildren(...(machine.pieces === null ? [] : [stat("Üretilen", number(machine.pieces, 0), "parça, bugün")]), stat("Çalışma oranı", seen ? `%${Math.round((machine.running / seen) * 100)}` : "–", "bugün izlenen sürede"),
+      stat("Toplam duruş", lasting(machine.stopped * 1000), "bugün"), stat("Cevap vermediği süre", lasting(machine.silent * 1000), "bugün"), stat("Kaybolan mesaj", number(machine.missing, 0), "başından beri"));
+    stopped = machine.periods.filter((one) => one.state !== "running").reverse().map((one) => {
+      const present = !away && machine.periods[machine.periods.length - 1] === one;
+      return { ...one, id: one.from, present, to: present ? now : one.to };
+    });
+    stops.cut(stopped);
+  }
 
   async function follow() {
     if (!paused) {
@@ -201,10 +206,10 @@
   find("pause").addEventListener("click", () => {
     paused = !paused;
     find("pause").textContent = paused ? "Sürdür" : "Duraklat";
-    find("live").classList.toggle("paused", paused);
+    find("pause").classList.toggle("btn-warning", paused);
   });
   addEventListener("resize", () => { if (ahead !== null) plot(); });
-  if (window.demo) find("edit").href = `duzenle.html?id=${id}`;
+  if (demo) { find("edit").href = edit(id); find("why").href = `duruslar.html?makine=${id}`; }
   follow();
   watch();
   run();

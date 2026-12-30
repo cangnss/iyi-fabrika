@@ -1,0 +1,17 @@
+<% content_for "title" do %>Giriş<% end %>
+<% form_with model: @user, url: "/giris", method: :post, class: "card bg-base-100 shadow-sm" do |f| %>
+  <div class="card-body gap-5">
+    <h1 class="card-title text-xl">Giriş yap</h1>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend text-base"><%= f.label :email, "E-posta" %></legend>
+      <%= f.email_field :email, required: true, autofocus: true, autocomplete: "username", class: "input input-lg w-full" %>
+    </fieldset>
+    <fieldset class="fieldset">
+      <legend class="fieldset-legend text-base"><%= f.label :password, "Parola" %></legend>
+      <%= f.password_field :password, required: true, autocomplete: "current-password", class: "input input-lg w-full" %>
+    </fieldset>
+    <label class="flex w-fit cursor-pointer items-center gap-3"><input type="checkbox" class="checkbox checkbox-primary" name="user[remember_me]" value="1"> Beni iki hafta hatırla</label>
+    <%= f.submit "Giriş yap", class: "btn btn-primary btn-lg" %>
+    <p class="text-sm opacity-70">Hesabın yoksa ya da parolanı unuttuysan yöneticinden iste.</p>
+  </div>
+<% end %>

@@ -121,6 +121,14 @@ end
   `@featured : Array(Post) = [] of Post`. Views read them as they are.
 - Views see the action's locals and the controller's methods.
 
+## Users and roles here
+
+- Signing in is this application's own: `/giris`, `/cikis`, `/kurulum` (the first manager), `/hesabim`,
+  `/kullanicilar`. It uses Kurt's `authentication` model and helpers, and neither `authentication_for` nor mails.
+- ApplicationController has `before_action :signed_in!` for every page. A new page is for all roles unless
+  its controller says `before_action :operators_only!` or `:managers_only!`. Hiding a button is not enough.
+- Add every new route to `guarded` in test/people_test.iyi, with the least role that may use it.
+
 ## Authentication (after `kurt generate authentication`)
 
 - `authentication :password, :registration, :recovery, :remember_me,
@@ -245,3 +253,11 @@ of the running site, and `demo/demo.js` stands in for the server. Never edit
 `docs/*.html` or `docs/assets` by hand; run the script after a change to the
 views, `public/` or `demo/demo.js`. Machine kinds are in three places:
 `programs/kinds.iyi`, `Machine.kinds` and `demo/demo.js`.
+
+## The look
+
+daisyUI on Tailwind CSS: `app/assets/tailwind/app.css` is compiled to
+`public/assets/app.css`, which is never edited by hand. Classes are read from
+the views, `public/assets/*.js` and `demo/`. Lists are tables that come in
+pages: `public/assets/grid.js` in the browser, and `table_page` with `sayfa` and
+`adet` in the controllers.

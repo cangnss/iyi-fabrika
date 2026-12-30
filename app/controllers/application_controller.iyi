@@ -3,20 +3,71 @@
 import std/time::{Time}
 
 class ApplicationController < Controller
-  # The class and the words of a machine's state in a list.
-  def state_of(machine : Machine) : Tuple(String, String)
-    return {"unknown", "İzlenmiyor"} unless machine.active
-    said = machine.condition?
-    case said.is_a?(Condition) ? said.state_at(Time.utc) : "unknown"
-    when "running" then {"running", "Çalışıyor"}
-    when "stopped" then {"stopped", "Duruyor"}
-    when "silent"  then {"silent", "Cevap yok"}
-    else                {"unknown", "Veri yok"}
-    end
+  authentication_helpers User
+
+  # Every page is for those who signed in, but for the few that say otherwise.
+  before_action :signed_in!
+
+  # Nil for an account that is open; it is looked up for every request, so one
+  # that is closed is out at once. Anybody else goes to the sign-in page, and
+  # back here after it.
+  def signed_in : Unauthorized?
+    user = current_user
+    return nil if user && user.active
+    session["user_return_to"] = env.request.path if env.request.method == "GET" && !wants_json?
+    Unauthorized.new("Önce giriş yap.", "/giris")
+  end
+
+  def managers_only : Halt?
+    user = current_user
+    user && user.may_manage? ? nil : refused("Bunu yalnızca yönetici yapabilir.")
+  end
+
+  def operators_only : Halt?
+    user = current_user
+    user && user.may_give_reasons? ? nil : refused("Bunu yalnızca operatör ve yönetici yapabilir.")
+  end
+
+  # Who opens a page that is not for them is told so on the board; anything
+  # else is a plain 403.
+  private def refused(why : String) : Halt
+    return Forbidden.new(why) if env.request.method != "GET" || wants_json?
+    flash("alert", why)
+    Unauthorized.new(why, "/")
   end
 
   # Which page of the menu this one belongs to.
   def section : String
     "makineler"
+  end
+
+  # When the day began in the factory, wherever the server is.
+  def midnight(now : Time) : Time
+    place = Time::Location.load("Europe/Istanbul")
+    place = Time::Location.fixed(3 * 3600) unless place.is_a?(Time::Location)
+    here = now.in(place)
+    Time.local(here.year, here.month, here.day, location: place).to_utc
+  end
+
+  # The page of a table that was asked for with `sayfa` and `adet`, of *total*
+  # rows: its number, how many rows one has, and how many pages there are. One
+  # past the end is the last.
+  def table_page(total : Int32) : Tuple(Int32, Int32, Int32)
+    size = (params[:adet]? || "").to_i? || 10
+    size = 10 unless [10, 25, 50, 100].includes?(size)
+    pages = total == 0 ? 1 : (total + size - 1) // size
+    page = (params[:sayfa]? || "").to_i? || 1
+    page = page < 1 ? 1 : page > pages ? pages : page
+    {page, size, pages}
+  end
+
+  # The letters a search goes by: small ones, and Turkish ones without their
+  # marks, so that "firin" finds "Fırın".
+  def plain(text : String) : String
+    plain = text
+    {"İ" => "i", "I" => "i", "ı" => "i", "Ş" => "s", "ş" => "s", "Ğ" => "g", "ğ" => "g", "Ü" => "u", "ü" => "u", "Ö" => "o", "ö" => "o", "Ç" => "c", "ç" => "c"}.each do |from, to|
+      plain = plain.gsub(from, to)
+    end
+    plain.downcase
   end
 end

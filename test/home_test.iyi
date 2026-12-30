@@ -2,6 +2,7 @@ import std/json::{Any, JSON}
 import std/time::{Span, Time}
 
 app = RouteHandler.new(routes)
+sign_in(users(:manager))
 
 def board(app : RouteHandler) : Any
   JSON.parse?(dispatch(app, "GET", "/durum").response.body).as(Any)["machines"]

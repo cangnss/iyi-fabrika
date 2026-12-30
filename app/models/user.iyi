@@ -1,0 +1,46 @@
+# Columns of users (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id                   Int64
+#   name                 String
+#   email                String
+#   encrypted_password   String
+#   role                 String
+#   active               Bool
+#   remember_created_at  Time?
+#   failed_attempts      Int64
+#   locked_at            Time?
+#   created_at           Time
+#   updated_at           Time
+class User < ApplicationRecord
+  # No sign-up and no mails: a manager adds the others and gives a new
+  # password to who forgot theirs. Five wrong passwords lock an account for an
+  # hour.
+  authentication :password, :validation, :remember_me, :lock
+
+  validates :name, presence: true, length: {maximum: 60}
+
+  # What a user may be, from the least to the most, and what each may do.
+  def self.roles : Array(Tuple(String, String, String))
+    [
+      {"viewer", "İzleyici", "Panoyu, canlı veriyi ve duruşları görür"},
+      {"operator", "Operatör", "Ayrıca duruşların nedenini girer"},
+      {"manager", "Yönetici", "Ayrıca makineleri ve kullanıcıları yönetir"},
+    ]
+  end
+
+  def role_title : String
+    found = User.roles.find { |one| one[0] == role }
+    found.nil? ? role : found[1]
+  end
+
+  def may_give_reasons? : Bool
+    active && (role == "operator" || role == "manager")
+  end
+
+  def may_manage? : Bool
+    active && role == "manager"
+  end
+
+  def validate(errors : Errors) : Nil
+    errors.add("role", "listeden seçilmeli") if User.roles.none? { |one| one[0] == role }
+  end
+end

@@ -1,0 +1,20 @@
+<% content_for "title" do %>Kullanıcılar<% end %>
+<% content_for "path" do %><li>Kullanıcılar</li><% end %>
+<section class="card bg-base-100 shadow-sm">
+  <div class="card-body gap-4 p-4 lg:p-6">
+    <div class="flex flex-wrap items-center gap-3">
+      <h1 class="card-title mr-auto text-xl">Kullanıcılar</h1>
+      <a class="btn btn-primary" href="/kullanicilar/yeni"><svg class="sign size-5" aria-hidden="true"><use href="#go-new"/></svg>Kullanıcı ekle</a>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <label class="input w-full sm:w-64"><svg class="sign size-4 opacity-60" aria-hidden="true"><use href="#go-search"/></svg><input type="search" id="search" placeholder="Ad ya da e-posta ara" aria-label="Ad ya da e-posta ara" autocomplete="off"></label>
+      <select class="select w-full sm:w-44" id="role" aria-label="Rol">
+        <option value="">Bütün roller</option>
+        <% User.roles.each do |one| %><option value="<%= one[0] %>"><%= one[1] %></option><% end %>
+      </select>
+    </div>
+    <div id="people"></div>
+  </div>
+</section>
+<script src="/assets/grid.js" defer></script>
+<script src="/assets/users.js" defer></script>

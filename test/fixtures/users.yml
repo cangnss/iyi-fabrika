@@ -1,0 +1,21 @@
+viewer:
+  name: Vedat
+  email: vedat@example.com
+  password: password123
+  role: viewer
+operator:
+  name: Ömer
+  email: omer@example.com
+  password: password123
+  role: operator
+manager:
+  name: Meral
+  email: meral@example.com
+  password: password123
+  role: manager
+closed:
+  name: Kadir
+  email: kadir@example.com
+  password: password123
+  role: manager
+  active: false
