@@ -6,6 +6,8 @@ github.com/cangnss/iyi-mqtt v0.2.0 h2:8a04f8913f773f03e47c2e2d6b14fedc97b39190a0
 github.com/cangnss/iyi-mqtt v0.2.0/iyi.mod h2:8fc40c7b0fba02b4e78f0ed2b1c31f8cb2be368e3798171c4e79083574678d97
 github.com/cangnss/iyi-oidc v0.1.0 h2:686cec4b516fee9ebf032de9127684ee5ef0790ccfa9f551dc0af4b7bedd91b5
 github.com/cangnss/iyi-oidc v0.1.0/iyi.mod h2:9f70eb09944bf6a8a4d5b1d22b51a69113892cd8424955faa960099d5d12e470
+github.com/cangnss/iyi-oidc v0.1.1 h2:38fafa589bfa8eb67f7cab1d1477d8b5534eed0e90a50c6ddb51797f00f35afe
+github.com/cangnss/iyi-oidc v0.1.1/iyi.mod h2:9f70eb09944bf6a8a4d5b1d22b51a69113892cd8424955faa960099d5d12e470
 github.com/iyikurt/kurt v0.6.0 h2:ddf2d8c70b6dc8ef76c55819ee1c066dd9062e171db6c6091d476eb2c91db576
 github.com/iyikurt/kurt v0.6.0/iyi.mod h2:639c5213b66749da4c0041e23040d5d5304a9b550abb1b01975dee257af8ec11
 github.com/iyilang/db v0.6.0 h2:2817a3de214f17c7feb3d07aa4c7d3c0cf3cbb5756815b061f9e308d48f90f8e
