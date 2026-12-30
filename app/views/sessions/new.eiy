@@ -12,6 +12,10 @@
     </fieldset>
     <label class="flex w-fit cursor-pointer items-center gap-3"><input type="checkbox" class="checkbox checkbox-primary" name="user[remember_me]" value="1"> Beni iki hafta hatırla</label>
     <%= f.submit "Giriş yap", class: "btn btn-primary btn-lg" %>
+    <% if google? %>
+    <div class="divider my-0">ya da</div>
+    <a class="btn btn-lg" href="/giris/google">Google ile giriş yap</a>
+    <% end %>
     <p class="text-sm opacity-70">Hesabın yoksa ya da parolanı unuttuysan yöneticinden iste.</p>
   </div>
 <% end %>

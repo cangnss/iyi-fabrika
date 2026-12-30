@@ -125,7 +125,7 @@ end
 
 - Signing in is this application's own: `/giris`, `/cikis`, `/kurulum` (the first manager), `/hesabim`,
   `/kullanicilar`. It uses Kurt's `authentication` model and helpers, and neither `authentication_for` nor mails.
-- ApplicationController has `before_action :signed_in!` for every page. A new page is for all roles unless
+- ApplicationController has `before_action :with_account!` for every page. A new page is for all roles unless
   its controller says `before_action :operators_only!` or `:managers_only!`. Hiding a button is not enough.
 - Add every new route to `guarded` in test/people_test.iyi, with the least role that may use it.
 

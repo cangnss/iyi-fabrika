@@ -170,6 +170,49 @@ test "the list of users tells no password" do
   sign_out
 end
 
+def g : String
+  "https://accounts.google.com"
+end
+
+test "Google's word brings in who a manager has added, and nobody else" do
+  Identity.where_sql("id > 0").delete_all.as(Int64)
+  omer = users(:operator).id
+  # Not without an address, nor one that Google does not vouch for.
+  assert User.known_as(g, "1", nil, true).nil?
+  assert User.known_as(g, "1", "omer@example.com", false).nil?
+  assert User.known_as(g, "1", "stranger@example.com", true).nil?
+  assert User.known_as(g, "1", "kadir@example.com", true).nil?
+  assert Identity.count.as(Int64) == 0
+  assert User.known_as(g, "1", " Omer@Example.com", true).as(User).id == omer
+  assert Identity.count.as(Int64) == 1
+  # From now on by the number, whatever the address is.
+  assert User.known_as(g, "1", "new@example.com", false).as(User).id == omer
+  # Who has the address next is not Ömer.
+  assert User.known_as(g, "2", "omer@example.com", true).nil?
+  assert User.known_as("https://other.example", "1", nil, false).nil?
+end
+
+test "another address needs another Google account" do
+  omer = users(:operator).id
+  Identity.where_sql("id > 0").delete_all.as(Int64)
+  User.known_as(g, "1", "omer@example.com", true).as(User)
+  sign_in(users(:manager))
+  form = "user%5Bname%5D=Omer&user%5Brole%5D=operator&user%5Bactive%5D=1&user%5Bpassword%5D=&user%5Bemail%5D="
+  assert code(app, "PATCH", "/kullanicilar/#{omer}", form + "omer%40example.com") == 303
+  assert Identity.count.as(Int64) == 1
+  assert code(app, "PATCH", "/kullanicilar/#{omer}", form + "omer2%40example.com") == 303
+  assert Identity.count.as(Int64) == 0
+  assert User.known_as(g, "1", "omer@example.com", true).nil?
+  assert code(app, "PATCH", "/kullanicilar/#{omer}", form + "omer%40example.com") == 303
+  sign_out
+end
+
+test "without its settings there is no Google" do
+  assert !dispatch(app, http_request("GET", "/giris")).response.body.includes?("Google")
+  assert code(app, "GET", "/giris/google") == 303
+  assert code(app, "GET", "/giris/google/donus") == 303
+end
+
 # The last one: it takes everybody away.
 test "the first account is a manager, and there is no second first one" do
   assert code(app, "GET", "/kurulum") == 302

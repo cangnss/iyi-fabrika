@@ -6,16 +6,21 @@ class ApplicationController < Controller
   authentication_helpers User
 
   # Every page is for those who signed in, but for the few that say otherwise.
-  before_action :signed_in!
+  before_action :with_account!
 
   # Nil for an account that is open; it is looked up for every request, so one
   # that is closed is out at once. Anybody else goes to the sign-in page, and
   # back here after it.
-  def signed_in : Unauthorized?
+  def with_account : Unauthorized?
     user = current_user
     return nil if user && user.active
     session["user_return_to"] = env.request.path if env.request.method == "GET" && !wants_json?
     Unauthorized.new("Önce giriş yap.", "/giris")
+  end
+
+  # Whether the site lets in with Google too.
+  def google? : Bool
+    !Google.client.nil?
   end
 
   def managers_only : Halt?

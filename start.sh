@@ -6,6 +6,9 @@
 cd "$(dirname "$0")" || exit 1
 PATH="$HOME/.local/bin:/opt/homebrew/sbin:/opt/homebrew/bin:/usr/local/sbin:/usr/sbin:$PATH"
 PORT=${PORT:-3000}
+# Settings of this computer, and what nobody else should know: see README.
+[ -f .env ] && { set -a; . ./.env; set +a; }
+export SITE_URL="${SITE_URL:-http://localhost:$PORT}"
 export DATABASE_URL="sqlite3:./db/development.sqlite3?journal_mode=wal&synchronous=normal&busy_timeout=5000"
 
 command -v iyi >/dev/null || { echo "iyi bulunamadı: https://iyi.dev"; exit 1; }
@@ -88,5 +91,5 @@ while read -r pid name; do
 done <data/pids
 
 echo
-echo "Çalışıyor: http://127.0.0.1:$PORT"
+echo "Çalışıyor: http://localhost:$PORT"
 echo "Terminali kapatabilirsin. Durdurmak için: ./stop.sh"

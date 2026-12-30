@@ -19,7 +19,7 @@ Fabrikadaki makineleri canlı gösteren bir web uygulaması. Tamamı [iyi](https
 Gerekenler: [iyi](https://iyi.dev) 0.22, [Kurt](https://github.com/iyikurt/kurt) 0.6 ve Mosquitto (`brew install mosquitto`).
 
 ```sh
-./start.sh      # derler, arka planda başlatır: http://127.0.0.1:3000
+./start.sh      # derler, arka planda başlatır: http://localhost:3000
 ./stop.sh       # hepsini durdurur
 ```
 
@@ -66,6 +66,26 @@ Giriş yapmadan hiçbir sayfa açılmaz.
 - Beş yanlış paroladan sonra hesap bir saat kilitlenir. Yöneticinin verdiği yeni parola kilidi de açar.
 - Kullanıcı silinmez, hesabı kapatılır. Kapatılan hesap açık olduğu yerlerden de hemen çıkar. Parola değişince açık oturumlar kapanmaz: birini hemen çıkarmak için hesabını kapat.
 - Parolalar bcrypt özetiyle saklanır.
+
+### Google ile giriş
+
+İsteğe bağlıdır, [iyi-oidc](https://github.com/cangnss/iyi-oidc) ile çalışır. [Google Cloud Console](https://console.cloud.google.com/auth/clients)'da **Web application** türünde bir istemci aç ve dönüş adresini ekle (kapı numarası senin sitenin):
+
+```
+http://localhost:3000/giris/google/donus
+```
+
+Sonra bu klasörde `.env` adında bir dosya oluştur ve siteyi yeniden başlat. Dosya git'e girmez.
+
+```sh
+GOOGLE_ID=...
+GOOGLE_SECRET=...
+```
+
+- Yalnızca yöneticinin eklediği kişiler girebilir: ilk girişte Google'ın doğruladığı e-posta, eklenen adresle eşleşmelidir. Sonra kişi Google hesabının değişmeyen numarasıyla tanınır.
+- Google ile girecek kullanıcıyı eklerken parola boş bırakılabilir.
+- Kullanıcının e-postası değiştirilirse bağlantı kalkar, yeni adresle yeniden kurulur.
+- Site başka bir adresteyse `.env` dosyasına `SITE_URL=https://...` da yazılır.
 
 Listeler sayfa sayfa gelir; başlığa tıklayınca sıralanır, satır sayısı seçilebilir. Süzgeçler ve sayfa adreste kalır, bağlantı olarak paylaşılabilir. Soldaki menü daraltılabilir, koyu ve açık tema sağ üstten değişir. Arayüz [daisyUI](https://daisyui.com) ile yapıldı; Tailwind'i Kurt indirir, Node gerekmez.
 

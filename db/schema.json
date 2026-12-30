@@ -12,6 +12,14 @@
     {"name": "number", "sql": "INTEGER", "type": "Int64"},
     {"name": "missing", "sql": "INTEGER", "type": "Int64"}
   ],
+  "identities": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "user_id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "issuer", "sql": "TEXT", "type": "String"},
+    {"name": "subject", "sql": "TEXT", "type": "String"},
+    {"name": "created_at", "sql": "DATETIME", "type": "Time?"},
+    {"name": "updated_at", "sql": "DATETIME", "type": "Time?"}
+  ],
   "machines": [
     {"name": "id", "sql": "INTEGER", "type": "Int64"},
     {"name": "name", "sql": "TEXT", "type": "String"},

@@ -1,6 +1,6 @@
 # The first account, a manager's: open only while there is none.
 class SetupController < ApplicationController
-  skip_before_action :signed_in!
+  skip_before_action :with_account!
   before_action :nobody_yet!
 
   # GET /kurulum

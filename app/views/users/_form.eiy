@@ -17,7 +17,7 @@
       </div>
       <% @user.errors.on("role").each do |reason| %><p class="text-base text-error">Rol <%= reason %></p><% end %>
     </fieldset>
-    <%= render "_password.eiy", f: f, field: "password", title: fresh ? "Parola" : "Yeni parola", hint: fresh ? "En az 8 karakter. Kullanıcı sonra kendisi değiştirebilir." : "Boş bırakırsan parolası aynı kalır.", needed: fresh %>
+    <%= render "_password.eiy", f: f, field: "password", title: fresh ? "Parola" : "Yeni parola", hint: fresh ? (google? ? "Google ile girecekse boş bırak. Yoksa en az 8 karakter." : "En az 8 karakter. Kullanıcı sonra kendisi değiştirebilir.") : "Boş bırakırsan parolası aynı kalır.", needed: fresh && !google? %>
     <% if !fresh %><label class="flex w-fit cursor-pointer items-center gap-3"><%= f.check_box :active, class: "toggle toggle-primary" %> Giriş yapabilsin</label><% end %>
     <% end %>
     <div class="card-actions">

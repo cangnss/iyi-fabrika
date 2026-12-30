@@ -1,6 +1,9 @@
+import oidc/client::{OidcError}
+import oidc/iyi_web::{send_to_sign_in, signed_in}
+
 # Signing in and out.
 class SessionsController < ApplicationController
-  skip_before_action :signed_in!
+  skip_before_action :with_account!
 
   # GET /giris
   def new
@@ -24,10 +27,44 @@ class SessionsController < ApplicationController
     end
   end
 
+  # GET /giris/google
+  def google
+    client = Google.client
+    return redirect_to "/giris" if client.nil? || User.count! == 0
+    # The answer comes to SITE, and a browser keeps the cookies of 127.0.0.1
+    # and localhost apart.
+    if (env.request.headers["Host"]? || "").starts_with?("127.0.0.1") && Google::SITE.starts_with?("http://localhost")
+      return redirect_to "#{Google::SITE}/giris/google"
+    end
+    failed = send_to_sign_in(env, client)
+    failed.is_a?(OidcError) ? unknown(failed) : nil
+  end
+
+  # GET /giris/google/donus: back from there.
+  def google_back
+    client = Google.client
+    return redirect_to "/giris" if client.nil?
+    who = signed_in(env, client)
+    return unknown(who) if who.is_a?(OidcError)
+    return refuse("Google ile giriş yarıda kaldı. Yeniden dene.") if who.is_a?(Cancelled)
+    user = User.known_as(who.issuer, who.subject, who.email, who.email_verified)!
+    return refuse("Google bu adresi doğrulamamış. Parolanla gir.") if user.nil? && !who.email_verified
+    return refuse("#{who.email || "Bu Google hesabı"} burada kayıtlı değil. Yöneticinden seni eklemesini iste.") if user.nil?
+    return refuse("Hesabın kapatılmış. Yöneticine sor.") unless user.active
+    sign_in(user)!
+    redirect_to after_sign_in_path_for(user)
+  end
+
   # DELETE /cikis
   def destroy
     sign_out(current_user)!
     redirect_to "/giris", notice: "Çıkış yaptın."
+  end
+
+  # The reason is for the log; the page says what to do.
+  private def unknown(error : OidcError)
+    puts "google: #{error.kind}: #{error.message}"
+    refuse(error.code == "access_denied" ? "Google ile girişten vazgeçtin." : "Google ile giriş olmadı. Yeniden dene ya da parolanla gir.")
   end
 
   private def refuse(why : String)

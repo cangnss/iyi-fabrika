@@ -24,6 +24,8 @@ get "/duruslar/liste", StopsController, :list
 patch "/duruslar/:id", StopsController, :update
 get "/giris", SessionsController, :new
 post "/giris", SessionsController, :create
+get "/giris/google", SessionsController, :google
+get "/giris/google/donus", SessionsController, :google_back
 delete "/cikis", SessionsController, :destroy
 get "/kurulum", SetupController, :new
 post "/kurulum", SetupController, :create

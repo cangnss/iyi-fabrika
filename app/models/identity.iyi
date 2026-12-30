@@ -1,0 +1,10 @@
+# Columns of identities (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id          Int64
+#   user_id     Int64
+#   issuer      String
+#   subject     String
+#   created_at  Time?
+#   updated_at  Time?
+class Identity < ApplicationRecord
+  belongs_to user : User
+end

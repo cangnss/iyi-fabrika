@@ -1,4 +1,5 @@
 import std/time::{Time}
+import web/iyi_web/token::{random_hex}
 
 # Those who may sign in. Nobody is deleted: an account is closed, and the
 # reasons its user gave keep their name.
@@ -27,10 +28,11 @@ class UsersController < ApplicationController
     when "rol" then rows = rows.sorted_by { |user| "#{User.roles.index { |one| one[0] == user.role } || 9} #{plain(user.name)}" }
     end
     rows = rows.reversed if params[:yon]? == "azalan"
+    linked = Identity.pluck(:user_id, Int64)!
     page, size, pages = table_page(rows.size)
     json({
       items: rows.skip((page - 1) * size).first(size).map { |user|
-        {id: user.id, name: user.name, email: user.email, role: user.role, role_title: user.role_title, active: user.active, locked: user.access_locked?, me: myself?(user)}
+        {id: user.id, name: user.name, email: user.email, role: user.role, role_title: user.role_title, active: user.active, locked: user.access_locked?, google: linked.includes?(user.id), me: myself?(user)}
       },
       total: rows.size,
       page:  page,
@@ -47,9 +49,13 @@ class UsersController < ApplicationController
 
   # POST /kullanicilar
   def create
-    @user = User.new(params.require(:user).permit(:name, :email, :role, :password))
+    form = params.require(:user)
+    @user = User.new(form.permit(:name, :email, :role, :password))
+    # Who comes with Google needs no password; one nobody knows takes its place.
+    by_google = google? && form[:password] == ""
+    @user.password = random_hex(32) if by_google
     if @user.save!
-      redirect_to "/kullanicilar", notice: "#{@user.name} eklendi. Parolasını ona sen ilet."
+      redirect_to "/kullanicilar", notice: by_google ? "#{@user.name} eklendi. #{@user.email} adresli Google hesabıyla girebilir." : "#{@user.name} eklendi. Parolasını ona sen ilet."
     else
       render "users/new", status: 422
     end
@@ -70,7 +76,10 @@ class UsersController < ApplicationController
       @user.failed_attempts = 0_i64
       @user.locked_at = nil
     end
+    before = @user.email
     if @user.update(fields)!
+      # Another address is another account at Google.
+      Identity.where(user_id: @user.id).delete_all! if @user.email != before
       redirect_to "/kullanicilar", notice: "#{@user.name} kaydedildi."
     else
       render "users/edit", status: 422

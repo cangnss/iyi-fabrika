@@ -10,6 +10,8 @@
 #   locked_at            Time?
 #   created_at           Time
 #   updated_at           Time
+import db/db/errors::{DBError}
+
 class User < ApplicationRecord
   # No sign-up and no mails: a manager adds the others and gives a new
   # password to who forgot theirs. Five wrong passwords lock an account for an
@@ -17,6 +19,23 @@ class User < ApplicationRecord
   authentication :password, :validation, :remember_me, :lock
 
   validates :name, presence: true, length: {maximum: 60}
+
+  has_many identities : Identity, dependent: :destroy
+
+  # The user of an account elsewhere: the one it belongs to, or, the first
+  # time, the one a manager has added with its address. Only an address that
+  # the provider vouches for counts, and nobody takes the place of who is there
+  # already. Nil is a stranger.
+  def self.known_as(issuer : String, subject : String, email : String?, verified : Bool) : User | DBError | Nil
+    held = Identity.where(issuer: issuer, subject: subject).first?!
+    return User.find?(held.user_id) if held
+    return nil if email.nil? || !verified
+    user = User.where(email: email.strip.downcase).first?!
+    return nil if user.nil? || !user.active
+    return nil if Identity.where(issuer: issuer, user_id: user.id).count! > 0
+    Identity.create(user_id: user.id, issuer: issuer, subject: subject)
+    user
+  end
 
   # What a user may be, from the least to the most, and what each may do.
   def self.roles : Array(Tuple(String, String, String))

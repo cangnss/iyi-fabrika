@@ -1,0 +1,20 @@
+import oidc/client::{OidcClient}
+
+# Signing in with Google, for a site that has GOOGLE_ID and GOOGLE_SECRET.
+class Google
+  # Where the browser finds the site; Google has to know this address, with
+  # /giris/google/donus behind it.
+  SITE = Program.env("SITE_URL") || "http://localhost:3000"
+
+  # GOOGLE_ISSUER is for trying it with a provider on this computer.
+  CLIENT = Google.make(Program.env("GOOGLE_ID") || "", Program.env("GOOGLE_SECRET") || "", Program.env("GOOGLE_ISSUER") || "https://accounts.google.com")
+
+  def self.make(id : String, secret : String, issuer : String) : OidcClient?
+    return nil if id == "" || secret == ""
+    OidcClient.new(issuer, id, secret, "#{SITE}/giris/google/donus", prompt: "select_account")
+  end
+
+  def self.client : OidcClient?
+    CLIENT
+  end
+end

@@ -13,7 +13,7 @@
     row: (one) => ({ cells: [
       make("div", {}, make("div", { className: "font-semibold wrap-anywhere", textContent: one.name + (one.me ? " (sen)" : "") }), make("div", { className: "text-sm opacity-70 wrap-anywhere", textContent: one.email })),
       one.role_title,
-      make("span", { className: `badge whitespace-nowrap ${!one.active ? "badge-ghost" : one.locked ? "badge-warning" : "badge-success"}`, textContent: !one.active ? "Kapalı" : one.locked ? "Kilitli" : "Açık" }),
+      make("div", { className: "flex flex-wrap gap-2" }, make("span", { className: `badge whitespace-nowrap ${!one.active ? "badge-ghost" : one.locked ? "badge-warning" : "badge-success"}`, textContent: !one.active ? "Kapalı" : one.locked ? "Kilitli" : "Açık" }), ...(one.google ? [make("span", { className: "badge badge-ghost", textContent: "Google" })] : [])),
       make("a", { className: "btn btn-sm btn-ghost", href: `/kullanicilar/${one.id}`, textContent: "Düzenle", ariaLabel: `${one.name}: düzenle` }),
     ] }),
     change: () => ask(),
