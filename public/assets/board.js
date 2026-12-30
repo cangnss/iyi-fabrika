@@ -1,214 +1,200 @@
-// Asks /durum every two seconds and draws what it says.
+// Asks for the state of the factory every two seconds and draws it: a line for
+// each machine, all on one clock.
 (() => {
-  const STATES = { running: "Çalışıyor", stopped: "Duruyor", silent: "Cevap yok", unknown: "Veri yok" };
-  const SIGNS = { running: "▶", stopped: "⏸", silent: "✕", unknown: "?" };
-  const W = 400, LEFT = 34, RIGHT = 392, TOP = 8, FLOOR = 96, STRIP = 108, THICK = 14, H = 140;
-  const cards = new Map();
-  let ahead = 0; // how far the server's clock is ahead of this one's
-  let last = null;
+  const { STATES, make, draw, icon, number, clock, lasting, told, status, page, demo } = window.fabrika;
+  const LEFT = 34, TOP = 8, FLOOR = 60, BAND = 70, THICK = 20;
+  const lines = new Map();
+  let minutes = 60, seen = null, pointed = null, turn = 0;
 
-  const make = (name, props = {}, ...inside) => {
-    const node = Object.assign(document.createElement(name), props);
-    node.append(...inside);
-    return node;
-  };
-  const draw = (name, props, text) => {
-    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
-    for (const key in props) node.setAttribute(key, props[key]);
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-  const number = (value, digits) => value.toLocaleString("tr-TR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const clock = (at) => new Date(at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  const lasting = (ms) => {
-    const s = Math.max(0, Math.round(ms / 1000));
-    if (s < 60) return `${s} sn`;
-    if (s < 3600) return `${Math.floor(s / 60)} dk`;
-    return `${Math.floor(s / 3600)} sa ${Math.floor((s % 3600) / 60)} dk`;
-  };
+  const find = (id) => document.getElementById(id);
 
-  function card(machine) {
+  function line() {
     const it = {
-      root: make("article", { className: "machine" }),
-      state: make("p", { className: "state" }),
-      values: make("dl", { className: "values" }),
-      caption: make("h3"),
-      svg: draw("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" }),
-      tip: make("div", { className: "tip", hidden: true }),
-      rows: make("tbody"),
-      table: null, name: make("h2"), tag: make("span", { className: "tag", textContent: "Simülasyon" }), measure: make("th", { scope: "col" }), at: null,
+      root: make("article"), plate: make("span"), name: make("h2"), state: make("p"), source: make("small", { textContent: "Simülasyon" }),
+      svg: draw("svg", { role: "img" }), values: make("dl", { className: "values" }), live: make("a"),
     };
-    it.table = make("details", {}, make("summary", { textContent: "Tablo olarak göster" }),
-      make("div", { className: "rows" }, make("table", {}, make("thead", {}, make("tr", {},
-        make("th", { scope: "col", textContent: "Dakika" }), it.measure,
-        make("th", { scope: "col", textContent: "En düşük" }), make("th", { scope: "col", textContent: "En yüksek" }))), it.rows)));
-    it.table.addEventListener("toggle", () => fill(it));
-    it.root.append(it.tag, it.name, it.state, it.values, make("div", { className: "plot" }, it.caption, it.svg, it.tip), it.table);
+    it.live.append(make("i"), "Canlı veri");
+    it.root.append(make("div", { className: "who" }, it.plate, make("div", {}, it.name, it.state, it.source)),
+      make("div", { className: "lane" }, it.svg), it.values, it.live);
     it.svg.addEventListener("pointermove", (event) => {
-      const box = it.svg.getBoundingClientRect();
-      it.at = ((event.clientX - box.left) / box.width) * W;
-      point(it);
+      const box = it.svg.getBoundingClientRect(), x = event.clientX - box.left;
+      pointed = x < LEFT || x > box.width ? null : (x - LEFT) / (box.width - LEFT);
+      point();
     });
-    it.svg.addEventListener("pointerleave", () => { it.at = null; point(it); });
-    document.getElementById("machines").append(it.root);
+    it.svg.addEventListener("pointerleave", () => { pointed = null; point(); });
+    find("machines").append(it.root);
     return it;
   }
 
-  // The times of the periods, with what nobody saw in between.
-  function strip(it) {
-    const { machine, from, now } = it;
-    const parts = [];
+  // What the machine did from *from* on, with what nobody saw in between.
+  function parts(machine, from, now) {
+    const list = [];
     let reached = from;
     for (const period of machine.periods) {
       const start = Math.max(period.from, from);
-      if (start - reached > 1000) parts.push({ state: "unknown", from: reached, to: start });
-      parts.push({ state: period.state, from: start, to: period.to });
+      if (start - reached > 1000) list.push({ state: "unknown", from: reached, to: start });
+      list.push({ state: period.state, from: start, to: period.to });
       reached = period.to;
     }
     // The last reading is always a moment old.
-    if (machine.state === "unknown") parts.push({ state: "unknown", from: reached, to: now });
-    else if (parts.length) parts[parts.length - 1].to = now;
-    return parts;
+    if (machine.state === "unknown" || !list.length) list.push({ state: "unknown", from: reached, to: now });
+    else list[list.length - 1].to = now;
+    return list;
   }
 
   function plot(it) {
-    const { machine, from, now, svg } = it;
-    const x = (at) => LEFT + ((at - from) / (now - from)) * (RIGHT - LEFT);
+    const { machine, svg } = it, { now, from } = seen;
+    const width = Math.max(200, svg.clientWidth), right = width - 5;
+    const x = (at) => LEFT + ((at - from) / (now - from)) * (right - LEFT);
+    svg.setAttribute("viewBox", `0 0 ${width} 92`);
     svg.replaceChildren();
-    const points = machine.minutes.filter((one) => one.at + 30000 >= from);
-    let low = Math.min(...points.map((one) => one.mean)), high = Math.max(...points.map((one) => one.mean));
-    if (points.length) {
+    it.x = x;
+    it.points = machine.minutes.filter((one) => one.at + 60000 >= from).map((one) => ({ ...one, mid: Math.max(from, Math.min(one.at + 30000, now)) }));
+    if (it.points.length) {
+      let low = Math.min(...it.points.map((one) => one.mean)), high = Math.max(...it.points.map((one) => one.mean));
       // At least ten apart, or a tenth of a degree looks like a mountain.
       const middle = (low + high) / 2, half = Math.max(5, (high - low) / 2);
       low = Math.floor((middle - half) / 5) * 5;
       high = Math.ceil((middle + half) / 5) * 5;
-    }
-    const y = (value) => FLOOR - ((value - low) / (high - low)) * (FLOOR - TOP);
-    it.x = x; it.y = y; it.points = points;
-    if (points.length) {
-      for (const value of [low, (low + high) / 2, high]) {
-        svg.append(draw("line", { class: "grid", x1: LEFT, x2: RIGHT, y1: y(value), y2: y(value) }));
-        svg.append(draw("text", { x: LEFT - 6, y: y(value) + 4, "text-anchor": "end" }, number(value, Number.isInteger(value) ? 0 : 1)));
+      it.y = (value) => FLOOR - ((value - low) / (high - low)) * (FLOOR - TOP);
+      for (const value of [low, high]) {
+        svg.append(draw("line", { class: "grid", x1: LEFT, x2: right, y1: it.y(value), y2: it.y(value) }));
+        svg.append(draw("text", { x: LEFT - 6, y: it.y(value) + 4, "text-anchor": "end" }, number(value, 0)));
       }
       let path = "", before = null;
-      for (const one of points) {
-        const at = Math.min(one.at + 30000, now);
-        path += `${before !== null && one.at - before <= 60000 ? "L" : "M"}${x(at).toFixed(1)} ${y(one.mean).toFixed(1)}`;
+      for (const one of it.points) {
+        path += `${before !== null && one.at - before <= 60000 ? "L" : "M"}${x(one.mid).toFixed(1)} ${it.y(one.mean).toFixed(1)}`;
         before = one.at;
       }
-      svg.append(draw("path", { class: "warmth", d: path }));
-      const end = points[points.length - 1];
-      svg.append(draw("circle", { class: "dot", cx: x(Math.min(end.at + 30000, now)), cy: y(end.mean), r: 4 }));
+      const end = it.points[it.points.length - 1];
+      svg.append(draw("path", { class: "trace", d: path }), draw("circle", { class: "dot", cx: x(end.mid), cy: it.y(end.mean), r: 4 }));
     } else {
-      svg.append(draw("text", { x: (LEFT + RIGHT) / 2, y: 56, "text-anchor": "middle" }, "Henüz veri yok"));
+      svg.append(draw("text", { x: LEFT, y: 38 }, "İlk veri bekleniyor"));
     }
-    it.parts = strip(it);
+    it.parts = parts(machine, from, now);
     for (const part of it.parts) {
-      const start = x(part.from), end = x(part.to);
-      svg.append(draw("rect", { class: part.state, x: start, y: STRIP, width: Math.max(1, end - start - 1), height: THICK }));
-    }
-    for (const [at, anchor] of [[from, "start"], [(from + now) / 2, "middle"], [now, "end"]]) {
-      svg.append(draw("text", { x: x(at), y: H - 4, "text-anchor": anchor }, clock(at)));
+      svg.append(draw("rect", { class: part.state, x: x(part.from), y: BAND, width: Math.max(1, x(part.to) - x(part.from) - 1), height: THICK }));
     }
     it.hover = draw("g", {});
     svg.append(it.hover);
     const first = machine.readings[0];
-    svg.setAttribute("aria-label", `${machine.title}: ${first ? first.title : ""} ve durum`);
-    point(it);
+    svg.setAttribute("aria-label", `${machine.title}: ${clock(from)} ile ${clock(now)} arasında ${first ? `${first.title.toLocaleLowerCase("tr-TR")} ve ` : ""}durum`);
   }
 
-  // What was at the place the pointer is on.
-  function point(it) {
-    if (!it.hover) return;
-    it.hover.replaceChildren();
-    if (it.at === null || it.at < LEFT || it.at > RIGHT) { it.tip.hidden = true; return; }
-    const at = it.from + ((it.at - LEFT) / (RIGHT - LEFT)) * (it.now - it.from);
-    const part = it.parts.find((one) => at >= one.from && at <= one.to);
-    const near = it.points.find((one) => at >= one.at && at < one.at + 60000);
-    const first = it.machine.readings[0];
-    it.hover.append(draw("line", { class: "cross", x1: it.at, x2: it.at, y1: TOP, y2: STRIP + THICK }));
-    const words = [clock(at), STATES[part ? part.state : "unknown"]];
-    if (near && first) {
-      it.hover.append(draw("circle", { class: "dot", cx: it.x(Math.min(near.at + 30000, it.now)), cy: it.y(near.mean), r: 4 }));
-      words.push(`${number(near.mean, 1)} ${first.unit}`);
+  function hours() {
+    const { now, from } = seen, place = find("hours"), width = place.clientWidth, right = width - 5;
+    const step = (minutes === 60 ? (width < 420 ? 20 : 10) : width < 420 ? 120 : 60) * 60000;
+    const x = (at) => LEFT + ((at - from) / (now - from)) * (right - LEFT);
+    const marks = [];
+    for (let at = Math.ceil(from / step) * step; at < now; at += step) {
+      if (x(at) > LEFT + 12 && x(at) < right - 62) marks.push(make("span", { textContent: clock(at), style: `left:${x(at)}px` }));
     }
-    it.tip.textContent = words.join(" · ");
-    it.tip.hidden = false;
-    const wide = it.svg.clientWidth, place = (it.at / W) * wide;
-    it.tip.style.left = `${Math.max(0, Math.min(wide - it.tip.offsetWidth, place + 10))}px`;
+    marks.push(make("span", { textContent: "Şimdi", style: `left:${right - 18}px` }));
+    place.replaceChildren(...marks);
   }
 
-  function fill(it) {
-    if (!it.table.open) return;
-    it.rows.replaceChildren(...it.points.slice().reverse().map((one) => make("tr", {},
-      make("td", { textContent: clock(one.at) }), ...[one.mean, one.low, one.high].map((value) => make("td", { textContent: number(value, 1) })))));
+  // The moment the pointer is on, in every line at once.
+  function point() {
+    if (!seen) return;
+    document.querySelector("#hours .at")?.remove();
+    const at = pointed === null ? null : seen.from + pointed * (seen.now - seen.from);
+    for (const it of lines.values()) {
+      if (!it.hover) continue;
+      it.hover.replaceChildren();
+      if (at === null) continue;
+      const x = it.x(at), part = it.parts.find((one) => at >= one.from && at <= one.to);
+      const near = it.points.find((one) => at >= one.at && at < one.at + 60000), first = it.machine.readings[0];
+      it.hover.append(draw("line", { class: "cross", x1: x, x2: x, y1: 0, y2: BAND + THICK }));
+      if (near) it.hover.append(draw("circle", { class: "dot", cx: it.x(near.mid), cy: it.y(near.mean), r: 4 }));
+      const words = STATES[part ? part.state : "unknown"] + (near && first ? `, ${number(near.mean, 1)} ${first.unit}` : "");
+      const late = x > it.svg.clientWidth - 170;
+      it.hover.append(draw("text", { class: "halo", x: late ? x - 8 : x + 8, y: 15, "text-anchor": late ? "end" : "start" }, words));
+      if (it === [...lines.values()][0]) find("hours").append(make("span", { className: "at", textContent: clock(at), style: `left:${Math.min(x, it.svg.clientWidth - 24)}px` }));
+    }
   }
 
-  function update(it, machine, now, back) {
-    // A machine that is new here is shown from its first reading on.
-    const begun = machine.periods.length ? machine.periods[0].from : now;
-    const minutes = Math.min(back, Math.max(5, Math.ceil((now - begun) / 60000)));
-    Object.assign(it, { machine, now, from: now - minutes * 60000 });
-    const span = minutes === 60 ? "son bir saat" : `son ${minutes} dakika`;
-    const state = machine.state;
-    it.root.className = `machine ${state}${state === "silent" || state === "unknown" ? " old" : ""}`;
+  function update(it, machine) {
+    it.machine = machine;
+    const away = machine.state === "silent" || machine.state === "unknown";
+    it.root.className = `machine${away ? " old" : ""}`;
+    it.plate.className = `plate ${machine.state}`;
+    if (it.kind !== machine.kind) {
+      it.plate.replaceChildren(icon(`kind-${machine.kind}`));
+      it.kind = machine.kind;
+    }
     it.name.textContent = machine.title;
-    it.tag.hidden = !machine.simulated;
-    const since = state === "unknown" ? machine.read_at : machine.since;
-    const words = since === null ? "ilk veri bekleniyor" : state === "unknown" ? `son veri ${clock(since)}` : lasting(now - since);
-    it.state.replaceChildren(make("b", { textContent: `${SIGNS[state]} ${STATES[state]}` }), ` · ${words}`);
+    it.state.textContent = told(machine, seen.now);
     it.state.title = machine.error || "";
+    it.source.hidden = !machine.simulated;
     const show = (title, value, unit) => make("div", {}, make("dt", { textContent: title }), make("dd", {}, value, make("small", { textContent: ` ${unit}` })));
     it.values.replaceChildren(...machine.readings.slice(0, 2).map((one) => show(one.title, one.value === null ? "–" : number(one.value, 1), one.unit)));
-    if (machine.pieces !== null) it.values.append(show("Bugün üretilen", number(machine.pieces, 0), "adet"));
-    const first = machine.readings[0];
-    it.caption.textContent = first ? `${first.title} (${first.unit}) ve durum, ${span}` : `Durum, ${span}`;
-    it.measure.textContent = first ? first.title : "";
+    if (machine.pieces !== null) it.values.append(show("Bugün", number(machine.pieces, 0), "parça"));
+    it.live.className = `live${away ? "" : " flowing"}`;
+    it.live.href = page(machine.id);
+    it.live.setAttribute("aria-label", `${machine.title}: canlı veri`);
     plot(it);
-    fill(it);
   }
 
-  function figures(machines) {
+  function summary(machines) {
+    const count = (state) => machines.filter((one) => one.state === state).length;
+    const words = { running: "çalışıyor", stopped: "duruyor", silent: "cevap vermiyor" };
     const total = (key) => machines.reduce((sum, one) => sum + (one[key] || 0), 0);
-    const seen = total("running") + total("stopped") + total("silent");
-    const list = [
-      [`${machines.filter((one) => one.state === "running").length} / ${machines.length}`, "Çalışan makine", "şu anda"],
-      [number(total("pieces"), 0), "Üretilen parça", "bugün"],
-      [seen ? `%${number((total("running") / seen) * 100, 0)}` : "–", "Çalışma oranı", "bugün izlenen sürede"],
-      [lasting(total("stopped") * 1000), "Toplam duruş", "bugün, bütün makineler"],
-    ];
-    document.getElementById("figures").replaceChildren(...list.map(([value, title, note]) =>
-      make("div", { className: "figure" }, make("span", { textContent: title }), make("b", { textContent: value }), make("small", { textContent: note }))));
+    const all = Object.keys(words).find((state) => machines.length > 1 && count(state) === machines.length);
+    const some = Object.keys(words).filter(count).map((state, i) => `${count(state)}${i ? "" : " makine"} ${words[state]}`);
+    if (count("unknown")) some.push(`${count("unknown")} makineden veri yok`);
+    find("headline").textContent = !machines.length ? "İzlenen makine yok" : all ? `Bütün makineler ${words[all]}` : some.join(", ");
+    const watched = total("running") + total("stopped") + total("silent"), bold = (text) => make("b", { textContent: text });
+    const rate = Math.round((total("running") / watched) * 100);
+    find("today").replaceChildren(...(watched ? ["Bugün ", bold(`${number(total("pieces"), 0)} parça`), " üretildi. Çalışma oranı ",
+      bold(`%${rate}`), ", toplam duruş ", bold(lasting(total("stopped") * 1000)), "."] : []));
   }
 
   function tell(words) {
-    const notice = document.getElementById("notice");
+    const notice = find("notice");
     notice.hidden = !words;
     if (notice.textContent !== (words || "")) notice.textContent = words || "";
   }
 
-  async function ask() {
-    try {
-      const answer = await fetch("/durum", { cache: "no-store", signal: AbortSignal.timeout(5000) });
-      if (!answer.ok) throw new Error(answer.status);
-      const said = await answer.json();
-      ahead = said.now - Date.now();
-      last = said.now;
-      const names = new Set(said.machines.map((one) => one.name));
-      for (const [name, it] of cards) if (!names.has(name)) { it.root.remove(); cards.delete(name); }
-      for (const machine of said.machines) {
-        if (!cards.has(machine.name)) cards.set(machine.name, card(machine));
-        update(cards.get(machine.name), machine, said.now, said.back);
-      }
-      figures(said.machines);
-      const away = said.machines.length > 0 && said.machines.every((one) => one.state === "unknown" && one.read_at !== null);
-      tell(!said.machines.length ? "İzlenen makine yok. Makineler sayfasından ekleyebilirsin." : away ? "Hiçbir makineden veri gelmiyor. Toplayıcı, broker ve kaydedici çalışıyor mu?" : null);
-    } catch (error) {
-      tell(last ? `Siteye ulaşılamıyor. Görünen bilgiler ${clock(last)} saatinden.` : "Siteye ulaşılamıyor.");
+  function show() {
+    const names = new Set(seen.machines.map((one) => one.name));
+    for (const [name, it] of lines) if (!names.has(name)) { it.root.remove(); lines.delete(name); }
+    find("machines").querySelector(".empty")?.remove();
+    for (const machine of seen.machines) {
+      if (!lines.has(machine.name)) lines.set(machine.name, line());
+      update(lines.get(machine.name), machine);
     }
-    setTimeout(ask, 2000);
+    if (!seen.machines.length) {
+      const add = make("a", { textContent: "Makine ekle", href: demo ? "yeni.html" : "/makineler/yeni" });
+      find("machines").append(make("p", { className: "empty" }, "Burada izlediğin makineler görünür. ", add));
+    }
+    hours();
+    summary(seen.machines);
+    point();
   }
 
-  setInterval(() => { document.getElementById("clock").textContent = new Date(Date.now() + ahead).toLocaleTimeString("tr-TR"); }, 500);
+  async function ask() {
+    const mine = ++turn;
+    try {
+      const said = await status(minutes);
+      if (mine !== turn) return;
+      seen = { now: said.now, from: said.now - said.back * 60000, machines: said.machines };
+      show();
+      const away = said.machines.length > 0 && said.machines.every((one) => one.state === "unknown" && one.read_at !== null);
+      tell(away ? "Hiçbir makineden veri gelmiyor. Toplayıcı, broker ve kaydedici çalışıyor mu?" : null);
+    } catch (error) {
+      if (mine !== turn) return;
+      tell(seen ? `Siteye ulaşılamıyor. Görünen bilgiler ${clock(seen.now)} saatinden.` : "Siteye ulaşılamıyor.");
+    }
+    setTimeout(() => { if (mine === turn) ask(); }, 2000);
+  }
+
+  for (const button of document.querySelectorAll(".span button")) {
+    button.addEventListener("click", () => {
+      minutes = Number(button.dataset.minutes);
+      for (const one of document.querySelectorAll(".span button")) one.setAttribute("aria-pressed", String(one === button));
+      ask();
+    });
+  }
+  addEventListener("resize", () => { if (seen) show(); });
   ask();
 })();

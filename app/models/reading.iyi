@@ -1,0 +1,26 @@
+# Columns of readings (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id          Int64
+#   machine_id  Int64
+#   number      Int64
+#   read_at     Time
+#   state       String
+#   counter     Int64?
+#   said        String
+import std/json::{JSON}
+
+class Reading < ApplicationRecord
+  belongs_to machine : Machine
+
+  # The numbers in it by name.
+  def values : Hash(String, Float64)
+    found = {} of String => Float64
+    read = JSON.parse?(said)
+    named = read.nil? ? nil : read.as_h?
+    return found if named.nil?
+    named.each do |name, value|
+      number_read = value.as_f?
+      found[name] = number_read unless number_read.nil?
+    end
+    found
+  end
+end

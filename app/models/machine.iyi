@@ -14,14 +14,21 @@ class Machine < ApplicationRecord
   has_many periods : Period
   has_many samples : Sample
   has_many outputs : Output
+  has_many readings : Reading
 
   validates :title, presence: true, length: {maximum: 40}, uniqueness: true
 
   before_create :give_name
 
-  # The kinds that can be simulated; programs/kinds.iyi has what each does.
-  def self.kinds : Array(Tuple(String, String))
-    [{"CNC", "cnc"}, {"Pres", "press"}, {"Fırın", "oven"}, {"Kompresör", "compressor"}]
+  # The kinds that can be simulated, and what each measures;
+  # programs/kinds.iyi has how.
+  def self.kinds : Array(Tuple(String, String, String))
+    [
+      {"CNC", "cnc", "Sıcaklık, güç, parça"},
+      {"Pres", "press", "Sıcaklık, basınç, parça"},
+      {"Fırın", "oven", "Sıcaklık, güç"},
+      {"Kompresör", "compressor", "Sıcaklık, basınç"},
+    ]
   end
 
   def self.shown : Query(Machine)
@@ -30,7 +37,7 @@ class Machine < ApplicationRecord
 
   def kind_title : String
     found = Machine.kinds.find { |one| one[1] == kind }
-    found.nil? ? "–" : found[0]
+    found.nil? ? "Gerçek makine" : found[0]
   end
 
   def validate(errors : Errors) : Nil

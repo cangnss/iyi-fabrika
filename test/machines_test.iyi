@@ -1,3 +1,6 @@
+import std/json::{Any, JSON}
+import std/time::{Span, Time}
+
 app = RouteHandler.new(routes)
 
 test "the list names every machine, also one switched off" do
@@ -49,4 +52,33 @@ end
 
 test "a machine that is not there is not found" do
   assert dispatch(app, "GET", "/makineler/999999").response.status_code == 404
+end
+
+test "the live page opens, and one of no machine does not" do
+  machine = machines(:cnc)
+  body = dispatch(app, "GET", "/makineler/#{machine.id}/canli").response.body
+  assert body.includes?("data-id=\"#{machine.id}\"")
+  assert dispatch(app, "GET", "/makineler/999999/canli").response.status_code == 404
+  assert dispatch(app, "GET", "/makineler/999999/akis").response.status_code == 404
+end
+
+test "the flow gives the last five minutes, and then only what is new" do
+  machine = machines(:cnc)
+  Reading.create(machine_id: machine.id, number: 1, read_at: Time.utc - Span.minutes(6_i64), state: "running", said: "{}").as(Reading)
+  second = Reading.create(machine_id: machine.id, number: 2, read_at: Time.utc, state: "running", counter: 7_i64, said: "{\"sicaklik\":41.5,\"calisiyor\":true}").as(Reading)
+  third = Reading.create(machine_id: machine.id, number: 3, read_at: Time.utc, state: "silent", said: "{}").as(Reading)
+  flow = JSON.parse?(dispatch(app, "GET", "/makineler/#{machine.id}/akis").response.body).as(Any)
+  assert flow["messages"].as_a?.as(Array(Any)).map { |one| one["number"].as_i64? } == [2_i64, 3_i64]
+  assert flow["messages"][0]["values"].to_json == "{\"sicaklik\":41.5}"
+  assert flow["messages"][0]["counter"].as_i64? == 7
+  again = JSON.parse?(dispatch(app, "GET", "/makineler/#{machine.id}/akis?sonra=#{second.id}").response.body).as(Any)
+  assert again["messages"].as_a?.as(Array(Any)).size == 1
+  assert again["messages"][0]["id"].as_i64? == third.id
+end
+
+test "the state of one machine is told also when it is switched off" do
+  gone = machines(:gone)
+  said = JSON.parse?(dispatch(app, "GET", "/durum?makine=#{gone.id}").response.body).as(Any)
+  assert said["machines"].as_a?.as(Array(Any)).size == 1
+  assert said["machines"][0]["title"].as_s == "Eski"
 end

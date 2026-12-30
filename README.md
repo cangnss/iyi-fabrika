@@ -4,9 +4,13 @@ Fabrikadaki makineleri canlı gösteren bir web uygulaması. Tamamı [iyi](https
 
 > **Deneysel.** Makineler simülasyondur, gerçek bir makineyle henüz denenmedi.
 
+**Demo:** https://cangnss.github.io/iyi-fabrika/
+
 ![Canlı pano](docs/pano.png)
 
-*Görüntüdeki geçmiş, örnek veridir.*
+![Canlı veri](docs/canli.png)
+
+*Görüntülerdeki geçmiş, örnek veridir.*
 
 ## Çalıştırmak
 
@@ -34,7 +38,15 @@ makineler ──Modbus──> toplayıcı ──MQTT──> broker ──MQTT─
 
 Site kapalıyken makineler okunmaya devam eder. Broker kapalıyken mesajlar toplayıcının dosyasında, kaydedici kapalıyken broker'da bekler.
 
-## Panoda ne var?
+## Sayfalar
+
+- **Canlı pano:** her makine bir satır, hepsi aynı saat ekseninde; son 1 saat ya da 8 saat.
+- **Canlı veri:** satırın sağındaki düğme açar. Bir makinenin mesajları saniye saniye akar; başlık, makinenin durumunun rengindedir. Son 5 dakikanın grafiği, bugünün özeti ve duruşlar aynı ekrandadır.
+- **Makineler:** listeleme, ekleme, düzenleme.
+
+Soldaki menü daraltılabilir, telefonda düğmeyle açılır.
+
+## Durumlar
 
 | Durum | Anlamı |
 |---|---|
@@ -66,17 +78,29 @@ Site kapalıyken makineler okunmaya devam eder. Broker kapalıyken mesajlar topl
 
 - `running`: çalışıp çalışmadığını söyleyen değer. Yoksa, makine cevap verdikçe çalışıyor sayılır.
 - `pieces`: ürettiğini sayan değer. Sayaç sıfırlanırsa üretim kaybolmaz.
-- İlk iki değer kartta, birincisi grafikte görünür.
+- İlk iki değer panoda, birincisi grafikte görünür.
 
 Uygulama makinelere hiçbir şey yazmaz, yalnızca okur.
 
 Site yalnızca bu bilgisayardan açılır. Giriş sayfası henüz yok: dışarıya açarsan herkes makine ekleyebilir.
 
+## Demo sayfası
+
+GitHub Pages program çalıştırmaz, yalnızca hazır dosyaları yayınlar. Bu yüzden `docs/` içindeki demo aynı ekranları kullanır, ama veriyi ziyaretçinin tarayıcısında üretir (`demo/demo.js`). Modbus, MQTT ve veritabanı orada yoktur.
+
+Sitenin görünüşü değişince demoyu yenilemek için, site çalışırken:
+
+```sh
+demo/build.sh
+```
+
+Mesajlar tek tek yalnızca son 10 dakika saklanır; öncesi dakikalık özet olarak kalır.
+
 ## Veri kaybı
 
 Her mesaj numaralıdır: iki kez gelen bir kez sayılır, gelmeyen `conditions.missing` sütununda görünür. Denemede broker kapanıp açıldı, kayıp olmadı.
 
-Bilinen bir açık var: iyi-mqtt 0.1, mesajı veritabanına yazılmadan önce onaylıyor. Kaydedici tam o anda aniden ölürse bir mesaj kaybolabilir.
+Kaydedici bir mesajı ancak veritabanına yazdıktan sonra onaylar (iyi-mqtt `manual_ack`). Aniden kapanırsa broker onu yeniden gönderir.
 
 ## Testler
 

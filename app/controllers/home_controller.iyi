@@ -3,20 +3,28 @@ import std/int
 import std/time::{Span, Time}
 
 class HomeController < ApplicationController
-  # The minutes the board looks back.
-  BACK = 60
+  # The minutes the board looks back: an hour, or a shift.
+  BACK  =  60
+  SHIFT = 480
+
+  def section : String
+    "pano"
+  end
 
   # GET /
   def index
     render "home/index"
   end
 
-  # GET /durum: what the board shows, asked for every two seconds.
+  # GET /durum?dakika=480: what the board shows, asked for every two seconds.
+  # With `makine=ID` of that one alone, also when the board does not show it.
   def status
     now = Time.utc
     today = midnight(now)
-    from = now - Span.minutes(BACK.to_i64)
-    machines = Machine.shown.all!.map do |machine|
+    back = params[:dakika] == SHIFT.to_s ? SHIFT : BACK
+    from = now - Span.minutes(back.to_i64)
+    chosen = params[:makine]?
+    machines = (chosen.nil? ? Machine.shown.all! : [Machine.find(chosen)!]).map do |machine|
       said = machine.condition?!
       readings = said.nil? ? [] of NamedTuple(name: String, title: String, unit: String, value: Float64?) : said.readings
       first = readings.empty? ? "" : readings[0][:name]
@@ -26,8 +34,10 @@ class HomeController < ApplicationController
       day.each { |period| seconds[period.state] = (seconds[period.state]? || 0_i64) + period.seconds_after(today) }
       current = machine.periods.order_desc(:id).first?!
       {
+        id:        machine.id,
         name:      machine.name,
         title:     machine.title,
+        kind:      machine.kind,
         simulated: machine.simulated,
         state:     said.nil? ? "unknown" : said.state_at(now),
         since:     current.nil? ? nil : current.started_at.to_unix_ms,
@@ -47,7 +57,7 @@ class HomeController < ApplicationController
         },
       }
     end
-    json({now: now.to_unix_ms, back: BACK, machines: machines})
+    json({now: now.to_unix_ms, back: back, machines: machines})
   end
 
   # When the day began in the factory, wherever the server is.

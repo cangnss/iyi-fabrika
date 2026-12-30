@@ -14,4 +14,9 @@ class ApplicationController < Controller
     else                {"unknown", "Veri yok"}
     end
   end
+
+  # Which page of the menu this one belongs to.
+  def section : String
+    "makineler"
+  end
 end

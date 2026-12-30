@@ -14,7 +14,6 @@ import db/db/errors::{DBError}
 import sqlite
 import github.com/cangnss/iyi-mqtt/client::{MqttClient}
 import github.com/cangnss/iyi-mqtt/packets::{MqttError}
-import github.com/cangnss/iyi-mqtt/stream::{TcpDialer}
 import programs/recording::{Outcome, write_machines, write_message}
 import programs/settings::{settings_from, stop}
 
@@ -46,14 +45,13 @@ def receive(client : MqttClient, database : Database) : Nil
       say "#{name}: #{outcome == Outcome::Unknown ? "no such machine" : "a message that cannot be read"}" if outcome == Outcome::Unknown || outcome == Outcome::Unreadable
       break
     end
+    # Only now may the broker forget it. One written down and not confirmed
+    # comes again, and `write_message` leaves it out.
+    client.ack(message)
   end
 end
 
-# iyi-mqtt 0.1 tells the broker that a message has come before it is written
-# here. Letting only one wait keeps what a sudden end can cost to a message or
-# two; the gap shows in the machine's `missing`.
-client = MqttClient.new(TcpDialer.new(settings.host, settings.port), client_id: "iyi-fabrika-recorder", clean_session: false, start_offline: true, max_waiting: 1)
-problem = client.run do
+problem = MqttClient.open(settings.host, settings.port, client_id: "iyi-fabrika-recorder", clean_session: false, start_offline: true, manual_ack: true) do |client|
   client.on_change = ->(why : MqttError?) { say "broker: #{why.nil? ? "connected" : why.message}"; nil }
   client.subscribe("fabrika/+", qos: 1)
   say "recorder: started"

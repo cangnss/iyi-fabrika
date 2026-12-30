@@ -237,3 +237,11 @@ Kurt closes the common holes by default; these rules keep code you write from op
 (Modbus to MQTT) and `recorder` (MQTT to the database, through `recording`).
 They are ordinary iyi modules with a header and imports. They alone write the
 tables; the site reads them. `./start.sh` runs everything, `./stop.sh` ends it.
+
+## The demo
+
+`docs/` is the demo for GitHub Pages: `demo/build.sh` makes it out of the pages
+of the running site, and `demo/demo.js` stands in for the server. Never edit
+`docs/*.html` or `docs/assets` by hand; run the script after a change to the
+views, `public/` or `demo/demo.js`. Machine kinds are in three places:
+`programs/kinds.iyi`, `Machine.kinds` and `demo/demo.js`.

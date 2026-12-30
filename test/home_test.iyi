@@ -39,3 +39,10 @@ test "today counts from midnight and not from before" do
   Output.create(machine_id: machine.id, minute: Time.utc - Span.days(2_i64), pieces: 90).as(Output)
   assert first_machine(app)["pieces"].as_i64? == 5
 end
+
+test "the board looks back an hour or a shift, and nothing else" do
+  {"/durum" => 60, "/durum?dakika=480" => 480, "/durum?dakika=100000" => 60, "/durum?dakika=x" => 60}.each do |path, back|
+    said = JSON.parse?(dispatch(app, "GET", path).response.body).as(Any)
+    assert said["back"].as_i64? == back.to_i64
+  end
+end

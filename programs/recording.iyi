@@ -5,7 +5,7 @@ import std/float
 import std/int
 import std/json::{Any, JSON}
 import std/text
-import std/time::{Time}
+import std/time::{Span, Time}
 import db/db/core::*
 import db/db/errors::{DBError}
 import programs/settings::{Machine}
@@ -13,6 +13,9 @@ import programs/settings::{Machine}
 # With no message from a machine for longer than this, nobody knows what it did
 # meanwhile: the time between belongs to no period.
 pub UNKNOWN_AFTER = 30
+
+# How many seconds of messages are kept one by one.
+pub KEPT_FOR = 600
 
 pub enum Outcome
   Written
@@ -113,6 +116,9 @@ def write(db : Connection, name : String, run : String, number : Int64, state : 
           "state = excluded.state, measures = excluded.measures, latest = coalesce(?, latest), error = excluded.error, read_at = excluded.read_at, " \
           "counter = excluded.counter, run = excluded.run, number = excluded.number, missing = missing + excluded.missing",
     kept.id, state, measures, latest, text_of(said, "error"), at, counter, run, number, missing, latest)!
+  db.exec("INSERT INTO readings (machine_id, number, read_at, state, counter, said) VALUES (?, ?, ?, ?, ?, ?)",
+    kept.id, number, at, state, silent ? nil : counter, latest || "{}")!
+  db.exec("DELETE FROM readings WHERE machine_id = ? AND read_at < ?", kept.id, at - Span.seconds(KEPT_FOR.to_i64))!
   Outcome::Written
 end
 

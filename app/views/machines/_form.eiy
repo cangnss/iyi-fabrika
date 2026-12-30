@@ -1,17 +1,26 @@
+<a class="back" href="/makineler"><svg aria-hidden="true"><use href="#go-back"/></svg>Makineler</a>
 <% form_with model: @machine, url: url, class: "form" do |f| %>
   <h1><%= heading %></h1>
   <div class="field">
     <%= f.label :title, "Ad" %>
-    <%= f.text_field :title, required: true, maxlength: 40, autocomplete: "off", placeholder: "CNC 3" %>
+    <%= f.text_field :title, required: true, maxlength: 40, autocomplete: "off" %>
     <% @machine.errors.on("title").each do |reason| %><p class="wrong">Ad <%= reason %></p><% end %>
   </div>
   <% if @machine.simulated %>
-  <div class="field">
-    <%= f.label :kind, "Tür" %>
-    <%= f.select :kind, Machine.kinds %>
-    <small>Makinenin verisi simülasyondur; tür, hangi değerlerin geleceğini belirler.</small>
+  <fieldset class="field">
+    <legend>Tür</legend>
+    <div class="kinds">
+      <% Machine.kinds.each do |kind| %>
+        <label>
+          <input type="radio" name="machine[kind]" value="<%= kind[1] %>"<% if @machine.kind == kind[1] %> checked<% end %>>
+          <svg aria-hidden="true"><use href="#kind-<%= kind[1] %>"/></svg>
+          <span><b><%= kind[0] %></b><%= kind[2] %></span>
+        </label>
+      <% end %>
+    </div>
     <% @machine.errors.on("kind").each do |reason| %><p class="wrong">Tür <%= reason %></p><% end %>
-  </div>
+    <small>Bu makinenin verisi simülasyondur.</small>
+  </fieldset>
   <% end %>
   <div class="field">
     <label class="tick"><%= f.check_box :active %> Panoda izlensin</label>

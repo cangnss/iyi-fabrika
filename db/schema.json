@@ -35,6 +35,15 @@
     {"name": "started_at", "sql": "DATETIME", "type": "Time"},
     {"name": "ended_at", "sql": "DATETIME", "type": "Time"}
   ],
+  "readings": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "machine_id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "number", "sql": "INTEGER", "type": "Int64"},
+    {"name": "read_at", "sql": "DATETIME", "type": "Time"},
+    {"name": "state", "sql": "TEXT", "type": "String"},
+    {"name": "counter", "sql": "INTEGER", "type": "Int64?"},
+    {"name": "said", "sql": "TEXT", "type": "String"}
+  ],
   "samples": [
     {"name": "id", "sql": "INTEGER", "type": "Int64"},
     {"name": "machine_id", "sql": "INTEGER", "type": "Int64"},

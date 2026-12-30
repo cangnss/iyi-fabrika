@@ -16,9 +16,11 @@ import programs/kinds::{simulated}
 # A database in memory with the tables of the migration.
 def factory : Database
   db = Db.open("sqlite3:%3Amemory%3A?max_pool_size=1").or_panic
-  up = File.read("db/migrations/20261230080000_create_factory.sql").split("-- down")[0]
-  up.split("\n").reject { |line| line.starts_with?("--") }.join("\n").split(";").each do |statement|
-    db.exec(statement).or_panic unless statement.strip == ""
+  ["20261230080000_create_factory", "20261230090000_create_readings"].each do |name|
+    up = File.read("db/migrations/#{name}.sql").split("-- down")[0]
+    up.split("\n").reject { |line| line.starts_with?("--") }.join("\n").split(";").each do |statement|
+      db.exec(statement).or_panic unless statement.strip == ""
+    end
   end
   db.exec("INSERT INTO machines (name, title, kind) VALUES ('cnc-1', 'CNC 1', 'cnc')").or_panic
   db
@@ -180,5 +182,18 @@ test "a machine of the settings gets a row once, and keeps the title the site ga
   db.exec("UPDATE machines SET title = 'Büyük pres' WHERE name = 'pres-1'").or_panic
   write_machines(db, [machine]).or_panic
   assert db.query_all("SELECT title, simulated FROM machines WHERE name = 'pres-1'", as: Tuple(String, Bool)).or_panic == [{"Büyük pres", false}]
+  db.close
+end
+
+test "the messages of the last ten minutes are kept one by one" do
+  db = factory
+  give(db, said(0, "08:00:00", pieces: 4))
+  give(db, said(1, "08:05:00", "silent"))
+  give(db, said(1, "08:05:00", "silent"))
+  give(db, said(2, "08:10:00", pieces: 5))
+  rows = db.query_all("SELECT number, state, counter, said FROM readings ORDER BY id", as: Tuple(Int64, String, Int64?, String)).or_panic
+  assert rows == [{0_i64, "running", 4_i64, "{\"sicaklik\":40.0}"}, {1_i64, "silent", nil, "{}"}, {2_i64, "running", 5_i64, "{\"sicaklik\":40.0}"}]
+  give(db, said(3, "08:10:01", pieces: 5))
+  assert whole(db, "SELECT min(number) FROM readings") == 1
   db.close
 end

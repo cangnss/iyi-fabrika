@@ -3,24 +3,18 @@
   <h1>Makineler</h1>
   <a class="button" href="/makineler/yeni">Makine ekle</a>
 </div>
+<ul class="park" id="park">
+  <% @machines.each do |machine| %>
+    <% state = state_of(machine) %>
+    <li data-id="<%= machine.id %>">
+      <span class="plate <%= state[0] %>"><svg aria-hidden="true"><use href="#kind-<%= machine.kind %>"/></svg></span>
+      <span class="who"><b><%= machine.title %></b><span><%= machine.kind_title %><%= machine.simulated ? ", simülasyon" : "" %></span></span>
+      <span class="how"><%= state[1] %></span>
+      <a class="live" href="/makineler/<%= machine.id %>/canli" aria-label="<%= machine.title %>: canlı veri"><i></i>Canlı veri</a>
+      <a href="/makineler/<%= machine.id %>" aria-label="<%= machine.title %>: düzenle">Düzenle</a>
+    </li>
+  <% end %>
+</ul>
 <% if @machines.empty? %>
-  <p>Henüz makine yok.</p>
-<% else %>
-<div class="sheet">
-  <table>
-    <thead><tr><th scope="col">Ad</th><th scope="col">Tür</th><th scope="col">Kaynak</th><th scope="col">Durum</th><th scope="col"><span class="unseen">İşlem</span></th></tr></thead>
-    <tbody>
-      <% @machines.each do |machine| %>
-        <% state = state_of(machine) %>
-        <tr>
-          <td><%= machine.title %></td>
-          <td><%= machine.kind_title %></td>
-          <td><%= machine.simulated ? "Simülasyon" : "Gerçek" %></td>
-          <td><i class="key <%= state[0] %>"></i><%= state[1] %></td>
-          <td><a href="/makineler/<%= machine.id %>" aria-label="<%= machine.title %>: düzenle">Düzenle</a></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
-</div>
+  <p>Henüz makine yok. İlkini ekle, verisi birkaç saniye içinde panoya gelir.</p>
 <% end %>

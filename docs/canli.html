@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Canlı veri – iyi-fabrika</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/demo.js"></script><script src="assets/fabrika.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="unseen" aria-hidden="true">
+  <symbol id="kind-cnc" viewBox="0 0 24 24"><path d="M5 3h14v6H5zM10 9h4v3l-2 3-2-3zM3 21v-3h18v3M7 18v-2h10v2"/></symbol>
+  <symbol id="kind-press" viewBox="0 0 24 24"><path d="M4 21V3h16v18M4 7h16M12 7v3M8 10h8v3H8zM8 17h8M2 21h20"/></symbol>
+  <symbol id="kind-oven" viewBox="0 0 24 24"><path d="M4 3h16v18H4zM4 8h16M7 11h10v7H7zM7 5.5h.01M11 5.5h.01M12 16.5c-1.500 0-2-1-1.500-2l1.500-2 1.500 2c.5 1 0 2-1.500 2z"/></symbol>
+  <symbol id="kind-compressor" viewBox="0 0 24 24"><path d="M6 10h12a3 3 0 0 1 0 8H6a3 3 0 0 1 0-8zM6 18v3M18 18v3M9 10V7h6v3M12 7V5M9.500 5a2.500 2.500 0 0 1 5 0z"/></symbol>
+  <symbol id="kind-" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM8 18v3M16 18v3M7 9h6M7 12h6M17 10.500h.01M12 6V3"/></symbol>
+  <symbol id="go-board" viewBox="0 0 24 24"><path d="M3 5h11M8 10h13M3 15h8M13 20h8"/></symbol>
+  <symbol id="go-machines" viewBox="0 0 24 24"><path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/></symbol>
+  <symbol id="go-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="go-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+</svg>
+
+  <header class="strip">
+    <button type="button" class="toggle" data-menu-toggle aria-controls="menu" aria-label="Menüyü aç"><svg aria-hidden="true"><use href="#go-menu"/></svg></button>
+    <a class="brand" href="index.html">iyi-fabrika</a>
+  </header>
+  <div class="shade" data-menu-shade></div>
+  <aside class="menu" id="menu">
+    <div class="top">
+      <a class="brand" href="index.html">iyi-fabrika</a>
+      <button type="button" class="toggle" data-menu-toggle aria-controls="menu" aria-label="Menüyü daralt"><svg aria-hidden="true"><use href="#go-menu"/></svg></button>
+    </div>
+    <nav aria-label="Sayfalar">
+      <ul>
+        <li><a href="index.html" title="Canlı pano"><svg aria-hidden="true"><use href="#go-board"/></svg><span>Canlı pano</span></a></li>
+        <li><a href="makineler.html" title="Makineler" aria-current="page"><svg aria-hidden="true"><use href="#go-machines"/></svg><span>Makineler</span></a></li>
+      </ul>
+    </nav>
+  </aside>
+  <main><p class="demo">Bu bir demo: sunucu yok, veriyi tarayıcın üretiyor ve eklediğin makineleri yalnızca sen görürsün. Gerçeğinde veri Modbus ve MQTT ile gelir. <a href="https://github.com/cangnss/iyi-fabrika">Kaynak kodu</a></p>
+    
+    
+<a class="back" href="makineler.html"><svg aria-hidden="true"><use href="#go-back"/></svg>Makineler</a>
+<p class="notice" id="notice" role="status" hidden></p>
+<article id="live" data-id="">
+  <header class="lamp unknown" id="lamp">
+    <span id="sign"><svg aria-hidden="true"><use href="#kind-cnc"/></svg></span>
+    <div>
+      <h1 id="title">Makine</h1>
+      <p id="state">Veri bekleniyor</p>
+    </div>
+    <div class="does">
+      <button type="button" id="pause">Duraklat</button>
+      <a href="duzenle.html" id="edit">Düzenle</a>
+    </div>
+  </header>
+  <section class="lanes" id="lanes" aria-label="Son dakikalar"></section>
+  <div class="two">
+    <section>
+      <h2>Gelen mesajlar</h2>
+      <div class="sheet flow">
+        <table>
+          <thead id="columns"></thead>
+          <tbody id="messages"></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2>Bugün</h2>
+      <dl class="facts" id="facts"></dl>
+      <h2>Son 8 saatteki duruşlar</h2>
+      <ol class="stops" id="stops"></ol>
+    </section>
+  </div>
+</article>
+<script src="assets/live.js" defer></script>
+
+  </main>
+</body>
+</html>

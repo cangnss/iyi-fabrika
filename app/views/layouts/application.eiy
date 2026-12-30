@@ -3,19 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= yield_content "title" %> · iyi-fabrika</title>
+  <title><%= yield_content "title" %> – iyi-fabrika</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/fabrika.js"></script>
 </head>
 <body>
-  <header class="topbar">
+  <%= render "_icons.eiy" %>
+  <header class="strip">
+    <button type="button" class="toggle" data-menu-toggle aria-controls="menu" aria-label="Menüyü aç"><svg aria-hidden="true"><use href="#go-menu"/></svg></button>
     <a class="brand" href="/">iyi-fabrika</a>
-    <nav aria-label="Sayfalar">
-      <a href="/"<% if current_page?("/") %> aria-current="page"<% end %>>Canlı pano</a>
-      <a href="/makineler"<% if current_page?("/makineler") %> aria-current="page"<% end %>>Makineler</a>
-    </nav>
-    <span class="clock" id="clock"></span>
   </header>
+  <div class="shade" data-menu-shade></div>
+  <aside class="menu" id="menu">
+    <div class="top">
+      <a class="brand" href="/">iyi-fabrika</a>
+      <button type="button" class="toggle" data-menu-toggle aria-controls="menu" aria-label="Menüyü daralt"><svg aria-hidden="true"><use href="#go-menu"/></svg></button>
+    </div>
+    <nav aria-label="Sayfalar">
+      <ul>
+        <li><a href="/" title="Canlı pano"<% if section == "pano" %> aria-current="page"<% end %>><svg aria-hidden="true"><use href="#go-board"/></svg><span>Canlı pano</span></a></li>
+        <li><a href="/makineler" title="Makineler"<% if section == "makineler" %> aria-current="page"<% end %>><svg aria-hidden="true"><use href="#go-machines"/></svg><span>Makineler</span></a></li>
+      </ul>
+    </nav>
+  </aside>
   <main>
     <% if notice = flash?("notice") %><p class="notice good" role="status"><%= notice %></p><% end %>
     <%= content %>

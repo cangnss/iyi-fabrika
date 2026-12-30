@@ -16,3 +16,5 @@ get "/makineler/yeni", MachinesController, :new
 post "/makineler", MachinesController, :create
 get "/makineler/:id", MachinesController, :edit
 patch "/makineler/:id", MachinesController, :update
+get "/makineler/:id/canli", MachinesController, :live
+get "/makineler/:id/akis", MachinesController, :flow

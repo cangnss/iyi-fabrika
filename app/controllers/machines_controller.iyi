@@ -1,7 +1,9 @@
-import std/time::{Time}
+import db/db/value::{DBValue}
+import std/int
+import std/time::{Span, Time}
 
 class MachinesController < ApplicationController
-  before_action :set_machine, only: [:edit, :update]
+  before_action :set_machine, only: [:edit, :update, :live, :flow]
 
   # GET /makineler
   def index
@@ -37,6 +39,27 @@ class MachinesController < ApplicationController
     else
       render "machines/edit", status: 422
     end
+  end
+
+  # GET /makineler/:id/canli
+  def live
+    render "machines/live"
+  end
+
+  # GET /makineler/:id/akis?sonra=ID: the messages after that one, asked for
+  # every second; without it, those of the last five minutes.
+  def flow
+    query = @machine.readings.order(:id)
+    after = (params[:sonra]? || "").to_i64?
+    query = after.nil? ? query.where_sql("readings.read_at >= ?", [Time.utc - Span.minutes(5_i64)] of DBValue) : query.where_sql("readings.id > ?", [after] of DBValue)
+    said = @machine.condition?!
+    json({
+      now:      Time.utc.to_unix_ms,
+      readings: said.nil? ? [] of NamedTuple(name: String, title: String, unit: String, value: Float64?) : said.readings,
+      messages: query.limit(600).all!.map { |one|
+        {id: one.id, number: one.number, at: one.read_at.to_unix_ms, state: one.state, counter: one.counter, values: one.values}
+      },
+    })
   end
 
   private def set_machine

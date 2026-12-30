@@ -1,0 +1,35 @@
+<% content_for "title" do %><%= @machine.title %>, canlı veri<% end %>
+<a class="back" href="/makineler"><svg aria-hidden="true"><use href="#go-back"/></svg>Makineler</a>
+<p class="notice" id="notice" role="status" hidden></p>
+<article id="live" data-id="<%= @machine.id %>">
+  <header class="lamp unknown" id="lamp">
+    <span id="sign"><svg aria-hidden="true"><use href="#kind-<%= @machine.kind %>"/></svg></span>
+    <div>
+      <h1 id="title"><%= @machine.title %></h1>
+      <p id="state">Veri bekleniyor</p>
+    </div>
+    <div class="does">
+      <button type="button" id="pause">Duraklat</button>
+      <a href="/makineler/<%= @machine.id %>" id="edit">Düzenle</a>
+    </div>
+  </header>
+  <section class="lanes" id="lanes" aria-label="Son dakikalar"></section>
+  <div class="two">
+    <section>
+      <h2>Gelen mesajlar</h2>
+      <div class="sheet flow">
+        <table>
+          <thead id="columns"></thead>
+          <tbody id="messages"></tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2>Bugün</h2>
+      <dl class="facts" id="facts"></dl>
+      <h2>Son 8 saatteki duruşlar</h2>
+      <ol class="stops" id="stops"></ol>
+    </section>
+  </div>
+</article>
+<script src="/assets/live.js" defer></script>
