@@ -1,0 +1,41 @@
+# Columns of conditions (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id          Int64
+#   machine_id  Int64
+#   state       String
+#   measures    String
+#   latest      String
+#   error       String?
+#   read_at     Time
+#   counter     Int64?
+#   run         String
+#   number      Int64
+#   missing     Int64
+import std/json::{JSON}
+import std/time::{Time}
+
+class Condition < ApplicationRecord
+  belongs_to machine : Machine
+
+  # With no message for this many seconds, the page does not claim to know.
+  FRESH_FOR = 15
+
+  # running, stopped or silent, or unknown when nothing comes any more.
+  def state_at(now : Time) : String
+    (now - read_at).total_seconds > FRESH_FOR ? "unknown" : state
+  end
+
+  # What the machine measures and the last value of each.
+  def readings : Array(NamedTuple(name: String, title: String, unit: String, value: Float64?))
+    said = JSON.parse?(latest)
+    found = [] of NamedTuple(name: String, title: String, unit: String, value: Float64?)
+    list = JSON.parse?(measures)
+    named = list.nil? ? nil : list.as_a?
+    return found if named.nil?
+    named.each do |one|
+      name = one["name"].as_s
+      value = said.nil? ? nil : said[name]?
+      found << {name: name, title: one["title"].as_s, unit: one["unit"].as_s, value: value.nil? ? nil : value.as_f?}
+    end
+    found
+  end
+end

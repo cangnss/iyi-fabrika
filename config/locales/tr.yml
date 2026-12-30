@@ -1,0 +1,6 @@
+# What is not here is said in Kurt's English.
+tr:
+  errors:
+    blank: "boş olamaz"
+    too_long: "en fazla %{count} karakter olabilir"
+    taken: "başka bir makinede kullanılıyor"

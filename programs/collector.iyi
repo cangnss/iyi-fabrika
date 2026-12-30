@@ -1,0 +1,161 @@
+# Reads machines over Modbus and sends what they say over MQTT.
+#
+#     collector machines.json data/outbox "sqlite3:./db/development.sqlite3"
+#
+# The machines are those of the file, and the simulated ones of the database: one
+# added, changed or switched off on the site is noticed within a second.
+#
+# Every machine has a task of its own, so one that does not answer holds up no
+# other. Each reading becomes one message to `fabrika/NAME`:
+#
+#     {"run": "1798550000000", "n": 17, "at": "2026-12-29T13:30:00Z", "state": "running", "pieces": 40, "measures": [...], "values": {"sicaklik": 35.2}}
+#
+# `state` is running, stopped or silent; when it is silent, `error` says why.
+# `measures` names the values and their units. `n` counts the messages of a
+# machine since this program began to watch it, which is what `run` names: whoever receives them can tell if one is missing or
+# came twice.
+#
+# Messages go through a file, so none is lost while the broker is away or when
+# this program is stopped.
+module programs/collector
+
+import std/float
+import std/int
+import std/json::{JSON}
+import std/text
+import std/time::{Time}
+import db
+import db/db/core::*
+import db/db/errors::{DBError}
+import sqlite
+import github.com/cangnss/iyi-modbus/client::{ModbusClient}
+import github.com/cangnss/iyi-modbus/protocol::{ModbusError}
+import github.com/cangnss/iyi-mqtt/client::{MqttClient}
+import github.com/cangnss/iyi-mqtt/outbox::{MqttOutbox}
+import github.com/cangnss/iyi-mqtt/packets::{MqttError}
+import programs/kinds::{Simulated, simulated_machines}
+import programs/settings::{Machine, settings_from, stop}
+
+def message(machine : Machine, run : String, count : Int64, found : Hash(String, Float64 | Bool), error : String?) : String
+  # A machine with nothing to say whether it runs does so while it answers.
+  state = error ? "silent" : found[machine.running]? == false ? "stopped" : "running"
+  JSON.build do |json|
+    json.object do
+      json.field "run", run
+      json.field "n", count
+      json.field "at", Time.utc.to_rfc3339
+      json.field "state", state
+      if (pieces = found[machine.pieces]?).is_a?(Float64)
+        json.field "pieces", pieces.to_i64
+      end
+      json.field "measures" do
+        json.array do
+          machine.measures.each do |value|
+            json.object do
+              json.field "name", value.name
+              json.field "title", value.title
+              json.field "unit", value.unit
+            end
+          end
+        end
+      end
+      json.field "values" do
+        json.object { found.each { |name, value| json.field name, value } }
+      end
+      json.field "error", error unless error.nil?
+    end
+  end
+end
+
+# Told to stop when its machine is switched off or becomes another kind.
+class Watch
+  getter kind : String
+  property ended : Bool = false
+
+  def initialize(@kind : String)
+  end
+end
+
+def watch(machine : Machine, broker : MqttClient, watching : Watch) : Nil
+  run = Time.utc.to_unix_ms.to_s
+  client = ModbusClient.new(machine.host, machine.port, unit_id: machine.unit, timeout_ms: 1000, retries: 1)
+  count = 0_i64
+  failing = false
+  loop do
+    started = Time.monotonic
+    found = {} of String => Float64 | Bool
+    error = nil.as(String?)
+    break if watching.ended
+    machine.values.each do |value|
+      got = value.read(client)
+      return if got.is_a?(Cancelled)
+      if got.is_a?(ModbusError)
+        error = got.message
+        break
+      end
+      found[value.name] = got
+    end
+    if error.nil? == failing
+      failing = !failing
+      puts "#{Time.utc.to_rfc3339} #{machine.name}: #{error || "answers again"}"
+      STDOUT.flush
+    end
+    kept = broker.queue("fabrika/#{machine.name}", message(machine, run, count, found, error))
+    # A full disk, or a broker gone for days: said once a reading, and the
+    # number is used up, so that the gap shows.
+    STDERR.puts kept.message if kept.is_a?(MqttError)
+    count += 1_i64
+    left = machine.every_ms - (Time.monotonic - started).total_milliseconds.to_i32
+    return if sleep(left < 1 ? 1 : left).is_a?(Cancelled)
+  end
+  client.close
+end
+
+args = Program.args
+stop("usage: collector MACHINES.json OUTBOX DATABASE_URL") if args.size != 3
+settings = settings_from(args[0])
+database = Db.open(args[2])
+stop(database.message) if database.is_a?(DBError)
+
+problem = MqttClient.open(settings.host, settings.port, client_id: "iyi-fabrika-collector", outbox: MqttOutbox.new(args[1], max: 1000000), start_offline: true) do |client|
+  client.on_change = ->(why : MqttError?) { puts "#{Time.utc.to_rfc3339} broker: #{why.nil? ? "connected" : why.message}"; STDOUT.flush; nil }
+  group do |g|
+    settings.machines.each do |machine|
+      g.spawn(unit: :same) do
+        watch(machine, client, Watch.new(""))
+        0
+      end
+    end
+    puts "collector: #{settings.machines.size} machines of #{args[0]}, to #{settings.host}:#{settings.port}"
+    STDOUT.flush
+    watches = {} of Int64 => Watch
+    loop do
+      found = simulated_machines(database)
+      if found.is_a?(DBError)
+        STDERR.puts "database: #{found.message}"
+      else
+        wanted = found.select { |one| one.active }
+        watches.each do |id, watching|
+          next if wanted.any? { |one| one.id == id && one.kind == watching.kind }
+          watching.ended = true
+          watches.delete(id)
+        end
+        wanted.each do |one|
+          next if watches.has_key?(one.id)
+          watching = Watch.new(one.kind)
+          watches[one.id] = watching
+          puts "#{Time.utc.to_rfc3339} #{one.name}: watched"
+          STDOUT.flush
+          g.spawn(unit: :same) do
+            # The simulator learns of it at the same time, and listens first.
+            watch(one.machine, client, watching) unless sleep(1500).is_a?(Cancelled)
+            0
+          end
+        end
+      end
+      break if sleep(1000).is_a?(Cancelled)
+    end
+    0
+  end
+end
+stop(problem.message) if problem.is_a?(MqttError)

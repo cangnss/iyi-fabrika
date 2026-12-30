@@ -1,0 +1,13 @@
+<% content_for "title" do %>Canlı pano<% end %>
+<h1 class="unseen">Canlı pano</h1>
+<p class="notice" id="notice" role="status" hidden></p>
+<section class="figures" id="figures" aria-label="Bugün"></section>
+<ul class="legend" aria-label="Durumlar">
+  <li><i class="key running"></i>Çalışıyor</li>
+  <li><i class="key stopped"></i>Duruyor</li>
+  <li><i class="key silent"></i>Cevap yok</li>
+  <li><i class="key unknown"></i>Veri yok</li>
+</ul>
+<section class="machines" id="machines" aria-label="Makineler"></section>
+<noscript>Canlı pano için JavaScript gerekir.</noscript>
+<script src="/assets/board.js" defer></script>

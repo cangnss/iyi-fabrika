@@ -1,0 +1,132 @@
+# Writes the collector's messages to the database.
+module programs/recording
+
+import std/float
+import std/int
+import std/json::{Any, JSON}
+import std/text
+import std/time::{Time}
+import db/db/core::*
+import db/db/errors::{DBError}
+import programs/settings::{Machine}
+
+# With no message from a machine for longer than this, nobody knows what it did
+# meanwhile: the time between belongs to no period.
+pub UNKNOWN_AFTER = 30
+
+pub enum Outcome
+  Written
+  Again
+  Unknown
+  Unreadable
+end
+
+# What the database keeps of a machine between two messages.
+struct Kept
+  getter id : Int64
+  getter state : String
+  getter read_at : Time?
+  getter counter : Int64?
+  getter run : String
+  getter number : Int64
+
+  def initialize(@id : Int64, @state : String, @read_at : Time?, @counter : Int64?, @run : String, @number : Int64)
+  end
+end
+
+# Gives the machines of the settings a row. What the site says of one that has
+# a row already stays.
+pub def write_machines(db : Database, machines : Array(Machine)) : Nil | DBError
+  machines.each do |machine|
+    db.exec("INSERT INTO machines (name, title, simulated) VALUES (?, ?, 0) ON CONFLICT (name) DO UPDATE SET simulated = 0", machine.name, machine.title)!
+  end
+  nil
+end
+
+def text_of(said : Any, key : String) : String?
+  found = said[key]?
+  found.nil? ? nil : found.as_s?
+end
+
+def whole_of(said : Any, key : String) : Int64?
+  found = said[key]?
+  found.nil? ? nil : found.as_i64?
+end
+
+# Writes one message of the machine *name*: all of it or nothing.
+pub def write_message(db : Database, name : String, text : String) : Outcome | DBError
+  said = JSON.parse?(text)
+  return Outcome::Unreadable if said.nil? || said.as_h?.nil?
+  run = text_of(said, "run")
+  number = whole_of(said, "n")
+  state = text_of(said, "state")
+  written = text_of(said, "at")
+  return Outcome::Unreadable if run.nil? || number.nil? || written.nil? || state.nil? || !["running", "stopped", "silent"].includes?(state)
+  at = Time::Format::RFC_3339.parse(written)
+  return Outcome::Unreadable unless at.is_a?(Time)
+  done = db.transaction { |tx| write(tx.connection, name, run, number, state, at, said) }
+  # The block never rolls back by itself, which is all nil could mean.
+  done.nil? ? Outcome::Unreadable : done
+end
+
+def write(db : Connection, name : String, run : String, number : Int64, state : String, at : Time, said : Any) : Outcome | DBError
+  row = db.query_one?("SELECT machines.id, coalesce(state, ''), read_at, counter, coalesce(run, ''), coalesce(number, -1) " \
+                      "FROM machines LEFT JOIN conditions ON machine_id = machines.id WHERE name = ?", name,
+    as: Tuple(Int64, String, Time?, Int64?, String, Int64))!
+  return Outcome::Unknown if row.nil?
+  kept = Kept.new(*row)
+  # Over MQTT a message can come twice, but a machine's come in their order.
+  # A run is named by the time it began, so an earlier one has a lower name.
+  return Outcome::Again if kept.run == run ? number <= kept.number : (run.to_i64? || 0_i64) < (kept.run.to_i64? || 0_i64)
+  missing = kept.run == run ? number - kept.number - 1 : number
+  # The first run anybody hears of may have been going on for long.
+  missing = 0_i64 if kept.run == ""
+
+  counter = whole_of(said, "pieces")
+  before = kept.counter
+  if counter && before && counter != before
+    # A counter below the last one was set back to 0 in between.
+    made = counter > before ? counter - before : counter
+    db.exec("INSERT INTO outputs (machine_id, minute, pieces) VALUES (?, ?, ?) ON CONFLICT (machine_id, minute) DO UPDATE SET pieces = pieces + excluded.pieces",
+      kept.id, minute_of(at), made)! if made > 0
+  end
+
+  values = (given = said["values"]?) ? given.as_h? : nil
+  values.each do |value_name, value|
+    number_read = value.as_f?
+    next if number_read.nil?
+    db.exec("INSERT INTO samples (machine_id, name, minute, readings, low, high, total) VALUES (?, ?, ?, 1, ?, ?, ?) " \
+            "ON CONFLICT (machine_id, name, minute) DO UPDATE SET readings = readings + 1, low = min(low, excluded.low), high = max(high, excluded.high), total = total + excluded.total",
+      kept.id, value_name, minute_of(at), number_read, number_read, number_read)!
+  end if values
+
+  write_period(db, kept, state, at)!
+
+  # A silent machine keeps the values it gave last. One that answers and
+  # counts nothing has no counter, whatever it had as another kind.
+  silent = state == "silent"
+  latest = silent || values.nil? ? nil : said["values"].to_json
+  measures = (named = said["measures"]?) ? named.to_json : "[]"
+  counter = kept.counter if silent
+  db.exec("INSERT INTO conditions (machine_id, state, measures, latest, error, read_at, counter, run, number, missing) " \
+          "VALUES (?, ?, ?, coalesce(?, '{}'), ?, ?, ?, ?, ?, ?) ON CONFLICT (machine_id) DO UPDATE SET " \
+          "state = excluded.state, measures = excluded.measures, latest = coalesce(?, latest), error = excluded.error, read_at = excluded.read_at, " \
+          "counter = excluded.counter, run = excluded.run, number = excluded.number, missing = missing + excluded.missing",
+    kept.id, state, measures, latest, text_of(said, "error"), at, counter, run, number, missing, latest)!
+  Outcome::Written
+end
+
+def write_period(db : Connection, kept : Kept, state : String, at : Time) : Nil | DBError
+  before = kept.read_at
+  known = !before.nil? && (at - before).total_seconds <= UNKNOWN_AFTER
+  if known
+    db.exec("UPDATE periods SET ended_at = ? WHERE id = (SELECT max(id) FROM periods WHERE machine_id = ?)", at, kept.id)!
+    return if kept.state == state
+  end
+  db.exec("INSERT INTO periods (machine_id, state, started_at, ended_at) VALUES (?, ?, ?, ?)", kept.id, state, at, at)!
+  nil
+end
+
+def minute_of(at : Time) : Time
+  Time.utc(at.year, at.month, at.day, at.hour, at.minute)
+end

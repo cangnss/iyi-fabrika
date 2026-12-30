@@ -1,0 +1,41 @@
+import std/json::{Any, JSON}
+import std/time::{Span, Time}
+
+app = RouteHandler.new(routes)
+
+def board(app : RouteHandler) : Any
+  JSON.parse?(dispatch(app, "GET", "/durum").response.body).as(Any)["machines"]
+end
+
+def first_machine(app : RouteHandler) : Any
+  board(app).as_a?.as(Array(Any))[0]
+end
+
+test "the page opens" do
+  answer = dispatch(app, "GET", "/").response
+  assert answer.status_code == 200
+  assert answer.body.includes?("Canlı pano")
+end
+
+test "a machine switched off is not shown" do
+  assert board(app).as_a?.as(Array(Any)).size == 1
+end
+
+test "a machine nobody has heard from is unknown, whatever it said last" do
+  assert first_machine(app)["state"].as_s == "unknown"
+end
+
+test "a machine heard from just now shows what it said" do
+  said = conditions(:cnc)
+  said.read_at = Time.utc
+  said.save.as(Bool)
+  assert first_machine(app)["state"].as_s == "running"
+  assert first_machine(app)["readings"][0]["value"].as_f? == 41.5
+end
+
+test "today counts from midnight and not from before" do
+  machine = machines(:cnc)
+  Output.create(machine_id: machine.id, minute: Time.utc, pieces: 5).as(Output)
+  Output.create(machine_id: machine.id, minute: Time.utc - Span.days(2_i64), pieces: 90).as(Output)
+  assert first_machine(app)["pieces"].as_i64? == 5
+end

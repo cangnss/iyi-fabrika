@@ -1,0 +1,44 @@
+# Columns of machines (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id          Int64
+#   name        String
+#   title       String
+#   kind        String
+#   simulated   Bool
+#   active      Bool
+#   created_at  Time?
+#   updated_at  Time?
+import std/random::{Random}
+
+class Machine < ApplicationRecord
+  has_one condition : Condition, dependent: :destroy
+  has_many periods : Period
+  has_many samples : Sample
+  has_many outputs : Output
+
+  validates :title, presence: true, length: {maximum: 40}, uniqueness: true
+
+  before_create :give_name
+
+  # The kinds that can be simulated; programs/kinds.iyi has what each does.
+  def self.kinds : Array(Tuple(String, String))
+    [{"CNC", "cnc"}, {"Pres", "press"}, {"Fırın", "oven"}, {"Kompresör", "compressor"}]
+  end
+
+  def self.shown : Query(Machine)
+    query.where(active: true).order(:id)
+  end
+
+  def kind_title : String
+    found = Machine.kinds.find { |one| one[1] == kind }
+    found.nil? ? "–" : found[0]
+  end
+
+  def validate(errors : Errors) : Nil
+    errors.add("kind", "listeden seçilmeli") if simulated && Machine.kinds.none? { |one| one[1] == kind }
+  end
+
+  # Its name in the messages, which stays when the title changes.
+  def give_name
+    self.name = "makine-#{Random.new.hex(4)}" if name == ""
+  end
+end

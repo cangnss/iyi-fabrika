@@ -1,0 +1,62 @@
+# Receives the collector's messages over MQTT and writes them to the database.
+#
+#     recorder machines.json "sqlite3:./db/development.sqlite3"
+#
+# The broker keeps the messages for this program while it is away.
+module programs/recorder
+
+import std/int
+import std/text
+import std/time::{Time}
+import db
+import db/db/core::*
+import db/db/errors::{DBError}
+import sqlite
+import github.com/cangnss/iyi-mqtt/client::{MqttClient}
+import github.com/cangnss/iyi-mqtt/packets::{MqttError}
+import github.com/cangnss/iyi-mqtt/stream::{TcpDialer}
+import programs/recording::{Outcome, write_machines, write_message}
+import programs/settings::{settings_from, stop}
+
+def say(text : String) : Nil
+  puts "#{Time.utc.to_rfc3339} #{text}"
+  STDOUT.flush
+end
+
+args = Program.args
+stop("usage: recorder MACHINES.json DATABASE_URL") if args.size != 2
+settings = settings_from(args[0])
+database = Db.open(args[1])
+stop(database.message) if database.is_a?(DBError)
+ready = write_machines(database, settings.machines)
+stop("#{ready.message}; has `kurt db:migrate` been run?") if ready.is_a?(DBError)
+
+def receive(client : MqttClient, database : Database) : Nil
+  client.each do |message|
+    name = message.topic.split("/").last
+    loop do
+      outcome = write_message(database, name, message.text)
+      if outcome.is_a?(DBError)
+        # A full disk or a locked file: the message waits, and with it all
+        # that come after.
+        say "database: #{outcome.message}"
+        return if sleep(1000).is_a?(Cancelled)
+        next
+      end
+      say "#{name}: #{outcome == Outcome::Unknown ? "no such machine" : "a message that cannot be read"}" if outcome == Outcome::Unknown || outcome == Outcome::Unreadable
+      break
+    end
+  end
+end
+
+# iyi-mqtt 0.1 tells the broker that a message has come before it is written
+# here. Letting only one wait keeps what a sudden end can cost to a message or
+# two; the gap shows in the machine's `missing`.
+client = MqttClient.new(TcpDialer.new(settings.host, settings.port), client_id: "iyi-fabrika-recorder", clean_session: false, start_offline: true, max_waiting: 1)
+problem = client.run do
+  client.on_change = ->(why : MqttError?) { say "broker: #{why.nil? ? "connected" : why.message}"; nil }
+  client.subscribe("fabrika/+", qos: 1)
+  say "recorder: started"
+  receive(client, database)
+end
+stop(problem.message) if problem.is_a?(MqttError)

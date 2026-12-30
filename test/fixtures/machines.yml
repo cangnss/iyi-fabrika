@@ -1,0 +1,12 @@
+cnc:
+  name: cnc-1
+  title: CNC 1
+  kind: cnc
+  simulated: true
+  active: true
+gone:
+  name: old
+  title: Eski
+  kind: oven
+  simulated: true
+  active: false

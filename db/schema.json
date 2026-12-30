@@ -1,0 +1,48 @@
+{
+  "conditions": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "machine_id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "state", "sql": "TEXT", "type": "String"},
+    {"name": "measures", "sql": "TEXT", "type": "String", "default": "\"[]\""},
+    {"name": "latest", "sql": "TEXT", "type": "String", "default": "\"{}\""},
+    {"name": "error", "sql": "TEXT", "type": "String?"},
+    {"name": "read_at", "sql": "DATETIME", "type": "Time"},
+    {"name": "counter", "sql": "INTEGER", "type": "Int64?"},
+    {"name": "run", "sql": "TEXT", "type": "String"},
+    {"name": "number", "sql": "INTEGER", "type": "Int64"},
+    {"name": "missing", "sql": "INTEGER", "type": "Int64"}
+  ],
+  "machines": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "name", "sql": "TEXT", "type": "String"},
+    {"name": "title", "sql": "TEXT", "type": "String"},
+    {"name": "kind", "sql": "TEXT", "type": "String"},
+    {"name": "simulated", "sql": "BOOLEAN", "type": "Bool", "default": "true"},
+    {"name": "active", "sql": "BOOLEAN", "type": "Bool", "default": "true"},
+    {"name": "created_at", "sql": "DATETIME", "type": "Time?"},
+    {"name": "updated_at", "sql": "DATETIME", "type": "Time?"}
+  ],
+  "outputs": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "machine_id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "minute", "sql": "DATETIME", "type": "Time"},
+    {"name": "pieces", "sql": "INTEGER", "type": "Int64"}
+  ],
+  "periods": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "machine_id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "state", "sql": "TEXT", "type": "String"},
+    {"name": "started_at", "sql": "DATETIME", "type": "Time"},
+    {"name": "ended_at", "sql": "DATETIME", "type": "Time"}
+  ],
+  "samples": [
+    {"name": "id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "machine_id", "sql": "INTEGER", "type": "Int64"},
+    {"name": "name", "sql": "TEXT", "type": "String"},
+    {"name": "minute", "sql": "DATETIME", "type": "Time"},
+    {"name": "readings", "sql": "INTEGER", "type": "Int64"},
+    {"name": "low", "sql": "REAL", "type": "Float64"},
+    {"name": "high", "sql": "REAL", "type": "Float64"},
+    {"name": "total", "sql": "REAL", "type": "Float64"}
+  ]
+}

@@ -1,0 +1,4 @@
+# The machines a new database starts with. ./start.sh runs this once.
+Machine.find_or_create_by(title: "CNC 1") { |machine| machine.kind = "cnc" }!
+Machine.find_or_create_by(title: "CNC 2") { |machine| machine.kind = "cnc" }!
+Machine.find_or_create_by(title: "Fırın") { |machine| machine.kind = "oven" }!

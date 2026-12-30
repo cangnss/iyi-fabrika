@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= yield_content "title" %> · iyi-fabrika</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">iyi-fabrika</a>
+    <nav aria-label="Sayfalar">
+      <a href="/"<% if current_page?("/") %> aria-current="page"<% end %>>Canlı pano</a>
+      <a href="/makineler"<% if current_page?("/makineler") %> aria-current="page"<% end %>>Makineler</a>
+    </nav>
+    <span class="clock" id="clock"></span>
+  </header>
+  <main>
+    <% if notice = flash?("notice") %><p class="notice good" role="status"><%= notice %></p><% end %>
+    <%= content %>
+  </main>
+  <%= raw(live_reload_tag) %>
+</body>
+</html>

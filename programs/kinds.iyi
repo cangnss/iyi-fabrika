@@ -1,0 +1,77 @@
+# The kinds of machine that can be simulated, and the simulated machines of the
+# database. The site offers the same kinds: Machine.kinds in app/models.
+module programs/kinds
+
+import std/int
+import db/db/core::*
+import db/db/errors::{DBError}
+import github.com/cangnss/iyi-modbus/values::{WordOrder}
+import programs/settings::{Machine, Value}
+
+# Where a simulated machine listens: this port plus its id.
+pub FIRST_PORT = 15100
+
+pub struct Kind
+  # Its temperature begins at *start* tenths of a degree and stays between
+  # *low* and *high*.
+  getter start : Int32
+  getter low : Int32
+  getter high : Int32
+  # The second thing it measures, and what that is about while it runs.
+  getter name : String
+  getter title : String
+  getter unit : String
+  getter base : Float32
+  getter sway : Float32
+  # Whether it counts pieces.
+  getter pieces : Bool
+
+  def initialize(@start : Int32, @low : Int32, @high : Int32, @name : String, @title : String, @unit : String, @base : Float32, @sway : Float32, @pieces : Bool)
+  end
+end
+
+# A kind nobody knows is a milling machine.
+pub def kind_of(key : String) : Kind
+  case key
+  when "oven"       then Kind.new(1800, 1500, 2300, "guc", "Güç", "kW", 30.0_f32, 10.0_f32, false)
+  when "press"      then Kind.new(380, 250, 650, "basinc", "Basınç", "bar", 150.0_f32, 25.0_f32, true)
+  when "compressor" then Kind.new(600, 400, 950, "basinc", "Basınç", "bar", 7.0_f32, 1.0_f32, false)
+  else                   Kind.new(400, 200, 750, "guc", "Güç", "kW", 12.0_f32, 6.0_f32, true)
+  end
+end
+
+# What the collector has to know to read one.
+pub def simulated(key : String, name : String, title : String, port : Int32) : Machine
+  kind = kind_of(key)
+  values = [
+    Value.new("sicaklik", "Sıcaklık", "°C", "input", 1, "int16", WordOrder::ABCD, 0.1),
+    Value.new(kind.name, kind.title, kind.unit, "holding", 20, "float32", WordOrder::ABCD, 1.0),
+    Value.new("calisiyor", "Çalışıyor", "", "coils", 0, "uint16", WordOrder::ABCD, 1.0),
+  ]
+  values << Value.new("parca", "Sayaç", "adet", "holding", 10, "uint32", WordOrder::ABCD, 1.0) if kind.pieces
+  Machine.new(name, title, "127.0.0.1", port, 1, 1000, "calisiyor", kind.pieces ? "parca" : "", values)
+end
+
+pub struct Simulated
+  getter id : Int64
+  getter name : String
+  getter title : String
+  getter kind : String
+  getter active : Bool
+
+  def initialize(@id : Int64, @name : String, @title : String, @kind : String, @active : Bool)
+  end
+
+  def port : Int32
+    FIRST_PORT + id.to_i32
+  end
+
+  def machine : Machine
+    simulated(kind, name, title, port)
+  end
+end
+
+pub def simulated_machines(db : Database) : Array(Simulated) | DBError
+  rows = db.query_all("SELECT id, name, title, kind, active FROM machines WHERE simulated = 1 ORDER BY id", as: Tuple(Int64, String, String, String, Bool))!
+  rows.map { |row| Simulated.new(*row) }
+end

@@ -1,0 +1,52 @@
+app = RouteHandler.new(routes)
+
+test "the list names every machine, also one switched off" do
+  body = dispatch(app, "GET", "/makineler").response.body
+  assert body.includes?("CNC 1")
+  assert body.includes?("Eski")
+  assert body.includes?("İzlenmiyor")
+end
+
+test "a machine is added, with a name of its own for the messages" do
+  answer = dispatch(app, form_request("POST", "/makineler", "machine%5Btitle%5D=Pres+1&machine%5Bkind%5D=press&machine%5Bactive%5D=1")).response
+  assert answer.status_code == 303
+  machine = Machine.title("Pres 1").first.as(Machine)
+  assert machine.kind == "press"
+  assert machine.simulated
+  assert machine.active
+  assert machine.name.starts_with?("makine-")
+  shown = dispatch(app, "GET", "/durum").response.body
+  assert shown.includes?("Pres 1")
+end
+
+test "a machine without a title, with one that is taken or of no kind is refused" do
+  before = Machine.count.as(Int64)
+  ["machine%5Btitle%5D=&machine%5Bkind%5D=cnc", "machine%5Btitle%5D=CNC+1&machine%5Bkind%5D=cnc", "machine%5Btitle%5D=X&machine%5Bkind%5D=robot"].each do |form|
+    assert dispatch(app, form_request("POST", "/makineler", form)).response.status_code == 422
+  end
+  assert Machine.count.as(Int64) == before
+end
+
+test "a machine is changed, and keeps its name and what it said last" do
+  machine = machines(:cnc)
+  answer = dispatch(app, form_request("PATCH", "/makineler/#{machine.id}", "machine%5Btitle%5D=Torna&machine%5Bkind%5D=oven&machine%5Bactive%5D=0")).response
+  assert answer.status_code == 303
+  changed = Machine.find(machine.id).as(Machine)
+  assert changed.title == "Torna"
+  assert changed.kind == "oven"
+  assert !changed.active
+  assert changed.name == "cnc-1"
+  assert conditions(:cnc).number == 3
+end
+
+test "nobody makes a machine a real one through the form" do
+  machine = machines(:cnc)
+  dispatch(app, form_request("PATCH", "/makineler/#{machine.id}", "machine%5Btitle%5D=CNC+1&machine%5Bsimulated%5D=0&machine%5Bname%5D=x"))
+  changed = Machine.find(machine.id).as(Machine)
+  assert changed.simulated
+  assert changed.name == "cnc-1"
+end
+
+test "a machine that is not there is not found" do
+  assert dispatch(app, "GET", "/makineler/999999").response.status_code == 404
+end

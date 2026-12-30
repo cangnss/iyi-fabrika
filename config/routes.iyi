@@ -1,0 +1,18 @@
+# Every route of the application.
+#
+#   resources "posts", PostsController       the REST routes of a resource
+#   get "/about", PagesController, :about    one route (post, put, patch, delete too)
+#   resources "posts", PostsController do    nested: /posts/:post_id/comments
+#     resources "comments", CommentsController
+#   end
+#   namespace "admin" do ... end             routes under /admin
+#
+# `kurt routes` lists them all.
+
+root HomeController, :index
+get "/durum", HomeController, :status
+get "/makineler", MachinesController, :index
+get "/makineler/yeni", MachinesController, :new
+post "/makineler", MachinesController, :create
+get "/makineler/:id", MachinesController, :edit
+patch "/makineler/:id", MachinesController, :update

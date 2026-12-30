@@ -1,0 +1,49 @@
+import std/time::{Time}
+
+class MachinesController < ApplicationController
+  before_action :set_machine, only: [:edit, :update]
+
+  # GET /makineler
+  def index
+    @machines = Machine.includes(:condition).order(:id).all!
+    render "machines/index"
+  end
+
+  # GET /makineler/yeni
+  def new
+    @machine.kind = "cnc"
+    render "machines/new"
+  end
+
+  # POST /makineler
+  def create
+    @machine = Machine.new(machine_params)
+    if @machine.save!
+      redirect_to "/", notice: "#{@machine.title} eklendi. İlk verisi birkaç saniye içinde gelir."
+    else
+      render "machines/new", status: 422
+    end
+  end
+
+  # GET /makineler/:id
+  def edit
+    render "machines/edit"
+  end
+
+  # PATCH /makineler/:id
+  def update
+    if @machine.update(machine_params)!
+      redirect_to "/makineler", notice: "#{@machine.title} kaydedildi."
+    else
+      render "machines/edit", status: 422
+    end
+  end
+
+  private def set_machine
+    @machine = Machine.find(params[:id])!
+  end
+
+  private def machine_params : Hash(String, String)
+    params.require(:machine).permit(:title, :kind, :active)
+  end
+end

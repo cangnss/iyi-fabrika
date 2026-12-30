@@ -1,0 +1,9 @@
+cnc:
+  machine: cnc
+  state: running
+  measures: '[{"name":"sicaklik","title":"Sıcaklık","unit":"°C"}]'
+  latest: '{"sicaklik":41.5}'
+  read_at: 2020-01-01 08:00:00
+  counter: 7
+  run: "1000"
+  number: 3

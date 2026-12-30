@@ -1,0 +1,2 @@
+<% content_for "title" do %>Makine ekle<% end %>
+<%= render "_form.eiy", heading: "Makine ekle", button: "Ekle", url: "/makineler" %>

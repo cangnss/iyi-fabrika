@@ -1,0 +1,145 @@
+# What machines.json says, for the collector and the recorder alike.
+module programs/settings
+
+import std/file::{File, IOError}
+import std/float
+import std/int
+import std/json::{Any, JSON}
+import std/text
+import github.com/cangnss/iyi-modbus/client::{ModbusClient}
+import github.com/cangnss/iyi-modbus/protocol::{ModbusError}
+import github.com/cangnss/iyi-modbus/values::{WordOrder, to_float32, to_float64, to_int16, to_int32, to_int64, to_uint32, to_uint64}
+
+pub def stop(reason : String) : NoReturn
+  STDERR.puts reason
+  exit 2
+end
+
+# One thing to read, as the machine's manual has it.
+pub struct Value
+  getter name : String
+  getter title : String
+  getter unit : String
+  getter table : String
+  getter address : Int32
+  getter type : String
+  getter order : WordOrder
+  getter scale : Float64
+
+  def initialize(@name : String, @title : String, @unit : String, @table : String, @address : Int32, @type : String, @order : WordOrder, @scale : Float64)
+  end
+
+  def read(client : ModbusClient) : Float64 | Bool | ModbusError | Cancelled
+    return client.read_coils(address, 1)![0] if table == "coils"
+    return client.read_discrete_inputs(address, 1)![0] if table == "discrete"
+    width = case type
+            when "int16", "uint16"            then 1
+            when "int32", "uint32", "float32" then 2
+            else                                   4
+            end
+    found = table == "input" ? client.read_input_registers(address, width)! : client.read_holding_registers(address, width)!
+    number = case type
+             when "int16"   then to_int16(found)!.to_f64
+             when "int32"   then to_int32(found, 0, order)!.to_f64
+             when "uint32"  then to_uint32(found, 0, order)!.to_f64
+             when "int64"   then to_int64(found, 0, order)!.to_f64
+             when "uint64"  then to_uint64(found, 0, order)!.to_f64
+             when "float32" then to_float32(found, 0, order)!.to_f64
+             when "float64" then to_float64(found, 0, order)!
+             else                found[0].to_f64
+             end
+    # A tenth is not exact in binary: 35.2 and not 35.2000000001.
+    (number * scale * 1000.0).round / 1000.0
+  end
+end
+
+pub struct Machine
+  getter name : String
+  getter title : String
+  getter host : String
+  getter port : Int32
+  getter unit : Int32
+  getter every_ms : Int32
+  # The names of the value that says whether it runs and of the one that
+  # counts what it made; empty when it has none.
+  getter running : String
+  getter pieces : String
+  getter values : Array(Value)
+
+  # What is shown of it: neither whether it runs nor what it counted.
+  def measures : Array(Value)
+    values.reject { |value| value.name == running || value.name == pieces }
+  end
+
+  def initialize(@name : String, @title : String, @host : String, @port : Int32, @unit : Int32, @every_ms : Int32, @running : String, @pieces : String, @values : Array(Value))
+  end
+end
+
+pub struct Settings
+  getter host : String
+  getter port : Int32
+  getter machines : Array(Machine)
+
+  def initialize(@host : String, @port : Int32, @machines : Array(Machine))
+  end
+end
+
+def text_in(entry : Any, key : String, where : String, otherwise : String? = nil) : String
+  found = entry[key]?
+  text = found.nil? ? otherwise : found.as_s?
+  text.nil? ? stop("#{where} needs a text \"#{key}\"") : text
+end
+
+def number_in(entry : Any, key : String, where : String, least : Int32, most : Int32, otherwise : Int32? = nil) : Int32
+  found = entry[key]?
+  number = found.nil? ? otherwise : found.as_i?
+  stop("#{where} needs \"#{key}\", a number from #{least} to #{most}") if number.nil? || number < least || number > most
+  number
+end
+
+def list_in(entry : Any, key : String, where : String) : Array(Any)
+  found = entry[key]?
+  list = found.nil? ? nil : found.as_a?
+  stop("#{where} needs a list \"#{key}\"") if list.nil? || list.empty?
+  list
+end
+
+def value_from(entry : Any, where : String) : Value
+  name = text_in(entry, "name", where)
+  place = "#{where}, value #{name}"
+  table = text_in(entry, "table", place)
+  type = text_in(entry, "type", place, "uint16")
+  stop("#{place}: the table is coils, discrete, input or holding") unless ["coils", "discrete", "input", "holding"].includes?(table)
+  stop("#{place}: no such type as #{type}") unless ["uint16", "int16", "uint32", "int32", "uint64", "int64", "float32", "float64"].includes?(type)
+  order = WordOrder.parse?(text_in(entry, "order", place, "ABCD"))
+  stop("#{place}: the order is ABCD, CDAB, BADC or DCBA") if order.nil?
+  scale = (found = entry["scale"]?) ? found.as_f? : 1.0
+  stop("#{place}: the scale is a number such as 0.1") if scale.nil?
+  Value.new(name, text_in(entry, "title", place, name), text_in(entry, "unit", place, ""), table, number_in(entry, "address", place, 0, 65535), type, order, scale)
+end
+
+def machine_from(entry : Any) : Machine
+  name = text_in(entry, "name", "a machine")
+  stop("a machine's name goes into a topic, so #{name} may not have /, + or #") if name == "" || name.includes?("/") || name.includes?("+") || name.includes?("#")
+  values = list_in(entry, "values", name).map { |value| value_from(value, name) }
+  names = values.map { |value| value.name }
+  running = text_in(entry, "running", name, "")
+  pieces = text_in(entry, "pieces", name, "")
+  [running, pieces].each { |used| stop("#{name}: there is no value #{used}") unless used == "" || names.includes?(used) }
+  Machine.new(name, text_in(entry, "title", name, name), text_in(entry, "host", name), number_in(entry, "port", name, 1, 65535, 502),
+    number_in(entry, "unit", name, 0, 255, 1), number_in(entry, "every_ms", name, 50, 86400000, 1000), running, pieces, values)
+end
+
+# Reads *path*, and stops the program with the reason when it is not right.
+pub def settings_from(path : String) : Settings
+  text = File.read?(path)
+  stop(text.message) if text.is_a?(IOError)
+  found = JSON.parse?(text)
+  stop("#{path} is not JSON") if found.nil? || found.as_h?.nil?
+  listed = (given = found["machines"]?) ? given.as_a? : nil
+  stop("#{path} needs a list \"machines\"") if listed.nil?
+  machines = listed.map { |entry| machine_from(entry) }
+  stop("two machines have the same name") if machines.map { |machine| machine.name }.uniq.size != machines.size
+  broker = found["broker"]? || stop("#{path} needs a \"broker\"")
+  Settings.new(text_in(broker, "host", "the broker"), number_in(broker, "port", "the broker", 1, 65535, 1883), machines)
+end

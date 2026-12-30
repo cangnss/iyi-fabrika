@@ -1,0 +1,19 @@
+# Columns of samples (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id          Int64
+#   machine_id  Int64
+#   name        String
+#   minute      Time
+#   readings    Int64
+#   low         Float64
+#   high        Float64
+#   total       Float64
+import std/float
+import std/time::{Time}
+
+class Sample < ApplicationRecord
+  belongs_to machine : Machine
+
+  def mean : Float64
+    (total / readings.to_f64 * 100.0).round / 100.0
+  end
+end

@@ -1,0 +1,60 @@
+import db/db/value::{DBValue}
+import std/int
+import std/time::{Span, Time}
+
+class HomeController < ApplicationController
+  # The minutes the board looks back.
+  BACK = 60
+
+  # GET /
+  def index
+    render "home/index"
+  end
+
+  # GET /durum: what the board shows, asked for every two seconds.
+  def status
+    now = Time.utc
+    today = midnight(now)
+    from = now - Span.minutes(BACK.to_i64)
+    machines = Machine.shown.all!.map do |machine|
+      said = machine.condition?!
+      readings = said.nil? ? [] of NamedTuple(name: String, title: String, unit: String, value: Float64?) : said.readings
+      first = readings.empty? ? "" : readings[0][:name]
+      counts = said.nil? ? false : !said.counter.nil?
+      day = machine.periods.where_sql("periods.ended_at >= ?", [today] of DBValue).all!
+      seconds = {"running" => 0_i64, "stopped" => 0_i64, "silent" => 0_i64}
+      day.each { |period| seconds[period.state] = (seconds[period.state]? || 0_i64) + period.seconds_after(today) }
+      current = machine.periods.order_desc(:id).first?!
+      {
+        name:      machine.name,
+        title:     machine.title,
+        simulated: machine.simulated,
+        state:     said.nil? ? "unknown" : said.state_at(now),
+        since:     current.nil? ? nil : current.started_at.to_unix_ms,
+        read_at:   said.nil? ? nil : said.read_at.to_unix_ms,
+        error:     said.nil? ? nil : said.error,
+        missing:   said.nil? ? 0_i64 : said.missing,
+        readings:  readings,
+        pieces:    counts ? machine.outputs.where_sql("outputs.minute >= ?", [today] of DBValue).sum(:pieces, Int64)! : nil,
+        running:   seconds["running"],
+        stopped:   seconds["stopped"],
+        silent:    seconds["silent"],
+        periods:   machine.periods.where_sql("periods.ended_at >= ?", [from] of DBValue).order(:id).all!.map { |period|
+          {state: period.state, from: period.started_at.to_unix_ms, to: period.ended_at.to_unix_ms}
+        },
+        minutes: machine.samples.where(name: first).where_sql("samples.minute >= ?", [from] of DBValue).order(:minute).all!.map { |sample|
+          {at: sample.minute.to_unix_ms, mean: sample.mean, low: sample.low, high: sample.high}
+        },
+      }
+    end
+    json({now: now.to_unix_ms, back: BACK, machines: machines})
+  end
+
+  # When the day began in the factory, wherever the server is.
+  private def midnight(now : Time) : Time
+    place = Time::Location.load("Europe/Istanbul")
+    place = Time::Location.fixed(3 * 3600) unless place.is_a?(Time::Location)
+    here = now.in(place)
+    Time.local(here.year, here.month, here.day, location: place).to_utc
+  end
+end

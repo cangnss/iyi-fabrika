@@ -1,0 +1,2 @@
+<% content_for "title" do %><%= @machine.title %><% end %>
+<%= render "_form.eiy", heading: "Makineyi düzenle", button: "Kaydet", url: "/makineler/#{@machine.id}" %>

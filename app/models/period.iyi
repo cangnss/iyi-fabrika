@@ -1,0 +1,17 @@
+# Columns of periods (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id          Int64
+#   machine_id  Int64
+#   state       String
+#   started_at  Time
+#   ended_at    Time
+import std/time::{Time}
+
+class Period < ApplicationRecord
+  belongs_to machine : Machine
+
+  # Its seconds after *from*.
+  def seconds_after(from : Time) : Int64
+    begun = started_at < from ? from : started_at
+    ended_at <= begun ? 0_i64 : (ended_at - begun).total_seconds.to_i64
+  end
+end

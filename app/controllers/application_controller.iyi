@@ -1,0 +1,17 @@
+# The parent of every controller: filters and helpers the whole
+# application shares.
+import std/time::{Time}
+
+class ApplicationController < Controller
+  # The class and the words of a machine's state in a list.
+  def state_of(machine : Machine) : Tuple(String, String)
+    return {"unknown", "İzlenmiyor"} unless machine.active
+    said = machine.condition?
+    case said.is_a?(Condition) ? said.state_at(Time.utc) : "unknown"
+    when "running" then {"running", "Çalışıyor"}
+    when "stopped" then {"stopped", "Duruyor"}
+    when "silent"  then {"silent", "Cevap yok"}
+    else                {"unknown", "Veri yok"}
+    end
+  end
+end

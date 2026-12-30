@@ -1,0 +1,9 @@
+# Columns of outputs (db/schema.json, kept up to date by `kurt db:migrate`):
+#   id          Int64
+#   machine_id  Int64
+#   minute      Time
+#   pieces      Int64
+
+class Output < ApplicationRecord
+  belongs_to machine : Machine
+end

@@ -1,0 +1,107 @@
+# The simulated machines: for each in the database a Modbus device on a port of
+# its own. Their values move, and now and then one of them stops answering for a
+# while, as real ones do.
+#
+#     machines "sqlite3:./db/development.sqlite3"
+#
+# One added on the site begins within a second; one switched off stands still.
+module programs/machines
+
+import std/float
+import std/int
+import std/random::{Random}
+import db
+import db/db/core::*
+import db/db/errors::{DBError}
+import sqlite
+import github.com/cangnss/iyi-modbus/simulator::{Fault, ModbusSimulator}
+import github.com/cangnss/iyi-modbus/values::{from_float32, from_uint32}
+import programs/kinds::{Simulated, kind_of, simulated_machines}
+import programs/settings::{stop}
+
+# What the site says of a machine, which can change while it runs.
+class Wish
+  property kind : String
+  property active : Bool
+
+  def initialize(@kind : String, @active : Bool)
+  end
+end
+
+def live(device : ModbusSimulator, wish : Wish, seed : UInt64) : Nil
+  random = Random.new(seed)
+  known = wish.kind
+  warmth = kind_of(known).start
+  pieces = 0_u32
+  running = true
+  second = 0
+  silent_until = 0
+  loop do
+    kind = kind_of(wish.kind)
+    if wish.kind != known
+      known = wish.kind
+      warmth = kind.start
+      pieces = 0_u32
+    end
+    if wish.active
+      warmth += running ? random.rand(7) - 2 : -random.rand(4)
+      warmth = kind.low if warmth < kind.low
+      warmth = kind.high if warmth > kind.high
+      pieces += 1_u32 if running && second % 5 == 0
+      running = !running if random.rand(running ? 600 : 90) == 0
+      if silent_until == 0 && random.rand(1200) == 0
+        silent_until = second + 5 + random.rand(20)
+        device.fault = Fault::Silent
+      elsif silent_until > 0 && second >= silent_until
+        silent_until = 0
+        device.fault = Fault::None
+      end
+      second += 1
+    end
+    device.input_registers[1] = warmth.to_u16
+    from_uint32(pieces).each_with_index { |register, i| device.holding_registers[10 + i] = register }
+    second_value = running ? kind.base + kind.sway * random.rand(100).to_f32 / 100.0_f32 : 0.5_f32
+    from_float32(second_value).each_with_index { |register, i| device.holding_registers[20 + i] = register }
+    device.coils[0] = running
+    return if sleep(1000).is_a?(Cancelled)
+  end
+end
+
+args = Program.args
+stop("usage: machines DATABASE_URL") if args.size != 1
+database = Db.open(args[0])
+stop(database.message) if database.is_a?(DBError)
+
+group do |g|
+  wishes = {} of Int64 => Wish
+  loop do
+    found = simulated_machines(database)
+    if found.is_a?(DBError)
+      STDERR.puts "database: #{found.message}"
+    else
+      found.each do |one|
+        if (wish = wishes[one.id]?)
+          wish.kind = one.kind
+          wish.active = one.active
+          next
+        end
+        wish = Wish.new(one.kind, one.active)
+        wishes[one.id] = wish
+        device = ModbusSimulator.new("127.0.0.1", one.port, size: 100)
+        device.identity = ["iyi", one.name, "1.0"]
+        g.spawn(unit: :same) do
+          device.serve
+          0
+        end
+        g.spawn(unit: :same) do
+          live(device, wish, one.id.to_u64)
+          0
+        end
+        puts "#{one.name}: on port #{one.port}"
+        STDOUT.flush
+      end
+    end
+    break if sleep(1000).is_a?(Cancelled)
+  end
+  0
+end

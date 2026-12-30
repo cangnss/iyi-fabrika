@@ -1,0 +1,23 @@
+<% form_with model: @machine, url: url, class: "form" do |f| %>
+  <h1><%= heading %></h1>
+  <div class="field">
+    <%= f.label :title, "Ad" %>
+    <%= f.text_field :title, required: true, maxlength: 40, autocomplete: "off", placeholder: "CNC 3" %>
+    <% @machine.errors.on("title").each do |reason| %><p class="wrong">Ad <%= reason %></p><% end %>
+  </div>
+  <% if @machine.simulated %>
+  <div class="field">
+    <%= f.label :kind, "Tür" %>
+    <%= f.select :kind, Machine.kinds %>
+    <small>Makinenin verisi simülasyondur; tür, hangi değerlerin geleceğini belirler.</small>
+    <% @machine.errors.on("kind").each do |reason| %><p class="wrong">Tür <%= reason %></p><% end %>
+  </div>
+  <% end %>
+  <div class="field">
+    <label class="tick"><%= f.check_box :active %> Panoda izlensin</label>
+  </div>
+  <div class="end">
+    <%= f.submit button, class: "button" %>
+    <a href="/makineler">Vazgeç</a>
+  </div>
+<% end %>

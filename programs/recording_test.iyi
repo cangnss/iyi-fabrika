@@ -1,0 +1,184 @@
+module programs/recording_test
+
+import std/file::{File}
+import std/float
+import std/int
+import std/json::{JSON}
+import std/text
+import std/time::{Time}
+import db
+import db/db/core::*
+import db/db/errors::{DBError}
+import sqlite
+import programs/recording::{Outcome, write_machines, write_message}
+import programs/kinds::{simulated}
+
+# A database in memory with the tables of the migration.
+def factory : Database
+  db = Db.open("sqlite3:%3Amemory%3A?max_pool_size=1").or_panic
+  up = File.read("db/migrations/20261230080000_create_factory.sql").split("-- down")[0]
+  up.split("\n").reject { |line| line.starts_with?("--") }.join("\n").split(";").each do |statement|
+    db.exec(statement).or_panic unless statement.strip == ""
+  end
+  db.exec("INSERT INTO machines (name, title, kind) VALUES ('cnc-1', 'CNC 1', 'cnc')").or_panic
+  db
+end
+
+def said(n : Int32, at : String, state : String = "running", pieces : Int32 = 0, warmth : Float64 = 40.0, run : String = "1000") : String
+  JSON.build do |json|
+    json.object do
+      json.field "run", run
+      json.field "n", n
+      json.field "at", "2026-12-30T#{at}Z"
+      json.field "state", state
+      json.field "pieces", pieces if state != "silent"
+      json.field "values" do
+        json.object { json.field "sicaklik", warmth if state != "silent" }
+      end
+      json.field "error", "no answer" if state == "silent"
+    end
+  end
+end
+
+def give(db : Database, text : String, name : String = "cnc-1") : Outcome
+  write_message(db, name, text).or_panic
+end
+
+def whole(db : Database, sql : String) : Int64
+  db.query_one(sql, as: Int64).or_panic
+end
+
+test "a machine's last state and values are kept" do
+  db = factory
+  assert give(db, said(0, "08:00:00", warmth: 41.5)) == Outcome::Written
+  state, latest = db.query_one("SELECT state, latest FROM conditions", as: Tuple(String, String)).or_panic
+  assert state == "running"
+  assert latest == "{\"sicaklik\":41.5}"
+  db.close
+end
+
+test "a silent machine keeps the values it gave last" do
+  db = factory
+  give(db, said(0, "08:00:00", warmth: 41.5))
+  give(db, said(1, "08:00:01", "silent"))
+  state, latest, error = db.query_one("SELECT state, latest, error FROM conditions", as: Tuple(String, String, String?)).or_panic
+  assert state == "silent"
+  assert latest == "{\"sicaklik\":41.5}"
+  assert error == "no answer"
+  give(db, said(2, "08:00:02"))
+  assert whole(db, "SELECT count(*) FROM conditions WHERE error IS NOT NULL") == 0
+  db.close
+end
+
+test "one minute is one row" do
+  db = factory
+  give(db, said(0, "08:00:00", warmth: 40.0))
+  give(db, said(1, "08:00:59", warmth: 44.0))
+  give(db, said(2, "08:01:00", warmth: 50.0))
+  assert whole(db, "SELECT count(*) FROM samples") == 2
+  row = db.query_one("SELECT readings, low, high, total FROM samples ORDER BY minute LIMIT 1", as: Tuple(Int64, Float64, Float64, Float64)).or_panic
+  assert row == {2_i64, 40.0, 44.0, 84.0}
+  db.close
+end
+
+test "a message that comes twice counts once" do
+  db = factory
+  give(db, said(0, "08:00:00", pieces: 5))
+  give(db, said(1, "08:00:01", pieces: 7))
+  assert give(db, said(1, "08:00:01", pieces: 7)) == Outcome::Again
+  assert give(db, said(0, "08:00:00", pieces: 5)) == Outcome::Again
+  assert whole(db, "SELECT sum(pieces) FROM outputs") == 2
+  assert whole(db, "SELECT sum(readings) FROM samples") == 2
+  db.close
+end
+
+test "a message of an earlier run that comes again is left out" do
+  db = factory
+  give(db, said(7, "08:00:00", run: "1000"))
+  give(db, said(0, "08:00:05", run: "2000"))
+  assert give(db, said(7, "08:00:00", run: "1000")) == Outcome::Again
+  db.close
+end
+
+test "messages that never came are counted" do
+  db = factory
+  give(db, said(3, "08:00:00"))
+  assert whole(db, "SELECT sum(missing) FROM conditions") == 0
+  give(db, said(6, "08:00:03"))
+  assert whole(db, "SELECT sum(missing) FROM conditions") == 2
+  give(db, said(1, "08:00:10", run: "2000"))
+  assert whole(db, "SELECT sum(missing) FROM conditions") == 3
+  db.close
+end
+
+test "a counter set back to 0 loses no piece" do
+  db = factory
+  give(db, said(0, "08:00:00", pieces: 100))
+  give(db, said(1, "08:00:01", pieces: 103))
+  give(db, said(2, "08:00:02", pieces: 2))
+  assert whole(db, "SELECT sum(pieces) FROM outputs") == 5
+  db.close
+end
+
+test "pieces made while the machine was silent are counted" do
+  db = factory
+  give(db, said(0, "08:00:00", pieces: 10))
+  give(db, said(1, "08:00:01", "silent"))
+  give(db, said(2, "08:00:10", pieces: 12))
+  assert whole(db, "SELECT sum(pieces) FROM outputs") == 2
+  db.close
+end
+
+test "a period lasts until the next one begins" do
+  db = factory
+  give(db, said(0, "08:00:00"))
+  give(db, said(1, "08:00:10"))
+  give(db, said(2, "08:00:20", "stopped"))
+  give(db, said(3, "08:00:30", "stopped"))
+  found = db.query_all("SELECT state, started_at, ended_at FROM periods ORDER BY id", as: Tuple(String, Time, Time)).or_panic
+  assert found.map { |one| {one[0], one[1].to_rfc3339, one[2].to_rfc3339} } == [
+    {"running", "2026-12-30T08:00:00Z", "2026-12-30T08:00:20Z"},
+    {"stopped", "2026-12-30T08:00:20Z", "2026-12-30T08:00:30Z"},
+  ]
+  db.close
+end
+
+test "a time nobody saw belongs to no period" do
+  db = factory
+  give(db, said(0, "08:00:00"))
+  give(db, said(1, "08:00:10"))
+  give(db, said(0, "09:00:00", run: "2000"))
+  give(db, said(1, "09:00:05", run: "2000"))
+  found = db.query_all("SELECT started_at, ended_at FROM periods ORDER BY id", as: Tuple(Time, Time)).or_panic
+  assert found.map { |one| (one[1] - one[0]).total_seconds.to_i32 } == [10, 5]
+  db.close
+end
+
+test "a machine nobody named and words that say nothing change nothing" do
+  db = factory
+  assert give(db, said(0, "08:00:00"), "robot") == Outcome::Unknown
+  ["", "x", "[]", "{}", "{\"run\": 1}", "{\"run\": \"1\", \"n\": 0, \"at\": \"dün\", \"state\": \"running\"}",
+   "{\"run\": \"1\", \"n\": 0, \"at\": \"2026-12-30T08:00:00Z\", \"state\": \"dancing\"}"].each do |text|
+    assert give(db, text) == Outcome::Unreadable
+  end
+  assert whole(db, "SELECT count(*) FROM periods") == 0
+  db.close
+end
+
+test "a machine that counts nothing any more has no counter" do
+  db = factory
+  give(db, said(0, "08:00:00", pieces: 10))
+  give(db, "{\"run\": \"2000\", \"n\": 0, \"at\": \"2026-12-30T08:00:05Z\", \"state\": \"running\", \"values\": {}}")
+  assert whole(db, "SELECT count(*) FROM conditions WHERE counter IS NULL") == 1
+  db.close
+end
+
+test "a machine of the settings gets a row once, and keeps the title the site gave it" do
+  db = factory
+  machine = simulated("cnc", "pres-1", "Pres 1", 502)
+  write_machines(db, [machine]).or_panic
+  db.exec("UPDATE machines SET title = 'Büyük pres' WHERE name = 'pres-1'").or_panic
+  write_machines(db, [machine]).or_panic
+  assert db.query_all("SELECT title, simulated FROM machines WHERE name = 'pres-1'", as: Tuple(String, Bool)).or_panic == [{"Büyük pres", false}]
+  db.close
+end
