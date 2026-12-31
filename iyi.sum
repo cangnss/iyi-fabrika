@@ -1,9 +1,13 @@
 github.com/cangnss/iyi-modbus v0.4.1 h2:e47c1c77cd87435e70ce4c7e0cf47512dd8a2d7ac54d365d24f18826b4111d79
 github.com/cangnss/iyi-modbus v0.4.1/iyi.mod h2:184f236def514690302047d81c41767689d2a4df48d072483f95324b75436bed
+github.com/cangnss/iyi-modbus v0.4.2 h2:e646a19a942ea377d74f9d41c587673fa808fca7f8ea57d4fa37d70d24b7835e
+github.com/cangnss/iyi-modbus v0.4.2/iyi.mod h2:184f236def514690302047d81c41767689d2a4df48d072483f95324b75436bed
 github.com/cangnss/iyi-mqtt v0.1.0 h2:c5418d537d2cd63846f8fb929ed753e9c18d0436fd2142f2b2617b44c87dc759
 github.com/cangnss/iyi-mqtt v0.1.0/iyi.mod h2:8fc40c7b0fba02b4e78f0ed2b1c31f8cb2be368e3798171c4e79083574678d97
 github.com/cangnss/iyi-mqtt v0.2.0 h2:8a04f8913f773f03e47c2e2d6b14fedc97b39190a07c978b027ea7f7214545ac
 github.com/cangnss/iyi-mqtt v0.2.0/iyi.mod h2:8fc40c7b0fba02b4e78f0ed2b1c31f8cb2be368e3798171c4e79083574678d97
+github.com/cangnss/iyi-mqtt v0.2.1 h2:74dadb26eebc99e3b1884433c74ad343f03905b6dedfd45a4f65314363ed85af
+github.com/cangnss/iyi-mqtt v0.2.1/iyi.mod h2:8fc40c7b0fba02b4e78f0ed2b1c31f8cb2be368e3798171c4e79083574678d97
 github.com/cangnss/iyi-oidc v0.1.0 h2:686cec4b516fee9ebf032de9127684ee5ef0790ccfa9f551dc0af4b7bedd91b5
 github.com/cangnss/iyi-oidc v0.1.0/iyi.mod h2:9f70eb09944bf6a8a4d5b1d22b51a69113892cd8424955faa960099d5d12e470
 github.com/cangnss/iyi-oidc v0.1.1 h2:38fafa589bfa8eb67f7cab1d1477d8b5534eed0e90a50c6ddb51797f00f35afe
